@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a3b47">
+  <meta name="description" content="湖心垂钓：一款 2D 休闲钓鱼游戏。抛竿、提竿、转盘搏鱼，把渔获存入仓库出售，升级鱼竿、鱼线和鱼饵，每天签到领金币。">
+  <title>湖心垂钓 · 2D 休闲钓鱼游戏</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-logo" viewBox="0 0 64 64">
+      <path d="M8 49c8-4 16-4 24 0s16 4 24 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+      <path d="M13 29c9-12 23-15 35-9-2 4-5 7-9 9 6 2 11 1 15-2-3 9-11 15-21 15-8 0-15-4-20-13Z" fill="currentColor"/>
+      <path d="M46 17c1-6 4-10 9-12" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="41" cy="26" r="2.4" fill="#fff" opacity=".9"/>
+    </symbol>
+    <symbol id="icon-coin" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="8.4"/>
+        <rect x="10" y="10" width="4" height="4" rx=".7"/>
+      </g>
+    </symbol>
+    <symbol id="icon-bait" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 15.5c2-5 5-6.2 7.2-4.2 2.2 2 1 5.6-1.8 6.3-2.5.6-2.9-3.2-.5-4.7 2.1-1.3 5.4-1.1 7.7-4"/>
+        <circle cx="17.5" cy="6.2" r="1.4" fill="currentColor" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="icon-rod" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4.5 20 19 5.5"/>
+        <path d="M19 5.5c1.3 6.6-1.5 11.2-7.7 12.8"/>
+        <circle cx="7" cy="17.2" r="2.2"/>
+      </g>
+    </symbol>
+    <symbol id="icon-line" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="7.5"/>
+        <path d="M12 4.5c2.8 2.2 2.8 12.8 0 15M4.8 14.8c2.4-1.2 4.8-1.6 7.2-1.6s4.8.4 7.2 1.6"/>
+        <path d="M12 19.5v2.2"/>
+      </g>
+    </symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="5.5" width="16" height="14" rx="2.6"/>
+        <path d="M8 3.5v4M16 3.5v4M4 10h16"/>
+        <path d="m9 14.5 2 2 4-4"/>
+      </g>
+    </symbol>
+    <symbol id="icon-basket" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 10h16l-2 9H6l-2-9Z"/>
+        <path d="M8.2 10c0-3 1.4-5 3.8-5s3.8 2 3.8 5"/>
+        <path d="M9.2 13.8v2M14.8 13.8v2"/>
+      </g>
+    </symbol>
+    <symbol id="icon-shop" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 10 5.6 5h12.8L20 10"/>
+        <path d="M4 10c0 1.5 1.2 2.6 2.6 2.6S9 11.5 9 10c0 1.5 1.2 2.6 2.6 2.6S14 11.5 14 10c0 1.5 1.2 2.6 2.6 2.6S19 11.5 19 10"/>
+        <path d="M6 13v6h12v-6"/>
+        <path d="M10 19v-4h4v4"/>
+      </g>
+    </symbol>
+    <symbol id="icon-help" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="8.5"/>
+        <path d="M9.7 9.3a2.5 2.5 0 1 1 3.8 2.2c-1 .6-1.5 1.1-1.5 2.2"/>
+        <circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="icon-sound" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z"/>
+        <path d="M15 9a4.4 4.4 0 0 1 0 6M17.6 6.4a8 8 0 0 1 0 11.2"/>
+      </g>
+    </symbol>
+    <symbol id="icon-mute" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z"/>
+        <path d="m15.2 9.4 5 5.2M20.2 9.4l-5 5.2"/>
+      </g>
+    </symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24">
+      <path d="m6.5 6.5 11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="m5 12.5 4.4 4.4L19 6.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">
+          <svg class="brand-logo"><use href="#icon-logo"></use></svg>
+        </span>
+        <div class="brand-copy">
+          <h1 class="brand-title">湖心垂钓</h1>
+          <span class="brand-tagline">抛一竿，等一尾惊喜</span>
+        </div>
+      </div>
+
+      <div class="wallet" role="group" aria-label="资源">
+        <div class="wallet-item wallet-coin" title="金币">
+          <svg class="icon"><use href="#icon-coin"></use></svg>
+          <span class="wallet-label">金币</span>
+          <strong id="coinCount">0</strong>
+        </div>
+        <div class="wallet-item wallet-bait" title="鱼饵">
+          <svg class="icon"><use href="#icon-bait"></use></svg>
+          <span class="wallet-label">鱼饵</span>
+          <strong id="baitCount">30</strong>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="游戏菜单">
+        <button class="nav-btn" id="checkinBtn" type="button" title="每日签到" aria-label="每日签到">
+          <svg class="icon"><use href="#icon-calendar"></use></svg>
+          <span>签到</span>
+          <i class="notify-dot" id="checkinDot" hidden></i>
+        </button>
+        <button class="nav-btn" id="warehouseBtn" type="button" title="打开鱼护仓库" aria-label="打开鱼护仓库">
+          <svg class="icon"><use href="#icon-basket"></use></svg>
+          <span>仓库</span>
+          <span class="count-badge" id="warehouseBadge">0</span>
+        </button>
+        <button class="nav-btn" id="shopBtn" type="button" title="打开渔具商店" aria-label="打开渔具商店">
+          <svg class="icon"><use href="#icon-shop"></use></svg>
+          <span>商店</span>
+        </button>
+        <button class="nav-btn" id="helpBtn" type="button" title="查看玩法说明" aria-label="查看玩法说明">
+          <svg class="icon"><use href="#icon-help"></use></svg>
+          <span>玩法</span>
+        </button>
+        <button class="sound-btn" id="soundBtn" type="button" aria-label="关闭音效" title="音效">
+          <svg class="icon" id="soundOnIcon"><use href="#icon-sound"></use></svg>
+          <svg class="icon" id="soundOffIcon" hidden><use href="#icon-mute"></use></svg>
+        </button>
+      </nav>
+    </header>
+
+    <main class="game-grid">
+      <section class="stage-card" aria-label="垂钓舞台">
+        <div class="stage-head">
+          <div class="stage-status-wrap">
+            <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+            <span id="statusBanner" role="status" aria-live="polite">点击「抛竿」，把鱼钩甩进湖里。</span>
+          </div>
+          <div class="stage-meta" aria-hidden="true">
+            <span class="meta-chip"><i class="meta-sun"></i>晴 · 微风</span>
+            <span class="meta-chip" id="pondCountChip">湖中鱼群 10 尾</span>
+          </div>
+        </div>
+
+        <div class="stage-shell" id="stageShell">
+          <canvas id="lake" width="1280" height="720" aria-label="2D 湖面钓鱼场景：渔夫站在小船上，水里有大小不一的鱼群"></canvas>
+          <button class="bite-prompt" id="bitePrompt" type="button" hidden>
+            <span class="bite-kicker">咬钩了！</span>
+            <strong>点击提竿</strong>
+            <span class="bite-timer" aria-hidden="true"><span id="biteBar"></span></span>
+          </button>
+        </div>
+
+        <div class="control-bar">
+          <div class="gear-strip" role="group" aria-label="当前装备">
+            <div class="gear-pill">
+              <span class="pill-icon rod"><svg class="icon"><use href="#icon-rod"></use></svg></span>
+              <span class="pill-copy"><small>鱼竿</small><strong id="rodPillName">青竹竿</strong></span>
+              <em id="rodPillLv">Lv.1</em>
+            </div>
+            <div class="gear-pill">
+              <span class="pill-icon line"><svg class="icon"><use href="#icon-line"></use></svg></span>
+              <span class="pill-copy"><small>线 / 钩</small><strong id="linePillName">尼龙线组</strong></span>
+              <em id="linePillLv">Lv.1</em>
+            </div>
+            <div class="gear-pill">
+              <span class="pill-icon bait"><svg class="icon"><use href="#icon-bait"></use></svg></span>
+              <span class="pill-copy"><small>鱼饵</small><strong id="baitPillName">蚯蚓</strong></span>
+              <em id="baitPillLv">Lv.1</em>
+            </div>
+          </div>
+          <button class="cast-btn" id="castBtn" type="button">
+            <span class="cast-icon"><svg class="icon"><use href="#icon-rod"></use></svg></span>
+            <span class="cast-copy">
+              <strong id="castBtnText">抛竿</strong>
+              <small id="castBtnSub">消耗 1 个鱼饵</small>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="鱼情与装备">
+        <section class="panel conditions-panel">
+          <div class="panel-head">
+            <h2>鱼情雷达</h2>
+            <span class="panel-chip">实时概率</span>
+          </div>
+          <div class="prob-bar" id="probBar" role="img" aria-label="转盘概率分布">
+            <span class="prob-seg seg-green" id="probGreen"><i>绿</i><b>30%</b></span>
+            <span class="prob-seg seg-yellow" id="probYellow"><i>黄</i><b>20%</b></span>
+            <span class="prob-seg seg-red" id="probRed"><i>红</i><b>50%</b></span>
+          </div>
+          <dl class="stat-grid">
+            <div><dt>咬钩概率</dt><dd id="statBite">65%</dd></div>
+            <div><dt>绿区概率</dt><dd id="statGreen">30%</dd></div>
+            <div><dt>黄区成功率</dt><dd id="statYellow">12%–93%</dd></div>
+            <div><dt>红线断线率</dt><dd id="statSnap">15%–62%</dd></div>
+          </dl>
+          <p class="panel-note">
+            <span><i class="dot green"></i>绿必中</span>
+            <span><i class="dot yellow"></i>黄看大小</span>
+            <span><i class="dot red"></i>红挣脱 / 断线</span>
+          </p>
+        </section>
+
+        <section class="panel gear-panel">
+          <div class="panel-head">
+            <h2>我的装备</h2>
+            <button class="link-btn" id="gearShopBtn" type="button">去升级 <span aria-hidden="true">→</span></button>
+          </div>
+          <div class="side-gear-list">
+            <div class="side-gear-row">
+              <span class="gear-badge rod"><svg class="icon"><use href="#icon-rod"></use></svg></span>
+              <div class="side-gear-main">
+                <div class="side-gear-title"><strong id="sideRodName">青竹竿</strong><span class="lv-tag" id="sideRodLv">Lv.1</span></div>
+                <div class="pips" id="sideRodPips" aria-hidden="true"></div>
+              </div>
+              <span class="side-gear-effect" id="sideRodEffect">绿区 +0%</span>
+            </div>
+            <div class="side-gear-row">
+              <span class="gear-badge line"><svg class="icon"><use href="#icon-line"></use></svg></span>
+              <div class="side-gear-main">
+                <div class="side-gear-title"><strong id="sideLineName">尼龙线组</strong><span class="lv-tag" id="sideLineLv">Lv.1</span></div>
+                <div class="pips" id="sideLinePips" aria-hidden="true"></div>
+              </div>
+              <span class="side-gear-effect" id="sideLineEffect">绿区 +0%<small>断线 -0%</small></span>
+            </div>
+            <div class="side-gear-row">
+              <span class="gear-badge bait"><svg class="icon"><use href="#icon-bait"></use></svg></span>
+              <div class="side-gear-main">
+                <div class="side-gear-title"><strong id="sideBaitName">蚯蚓</strong><span class="lv-tag" id="sideBaitLv">Lv.1</span></div>
+                <div class="pips" id="sideBaitPips" aria-hidden="true"></div>
+              </div>
+              <span class="side-gear-effect" id="sideBaitEffect">咬钩 65%</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel log-panel">
+          <div class="panel-head">
+            <h2>垂钓手记</h2>
+            <span class="panel-chip">最近动态</span>
+          </div>
+          <ul class="log-list" id="logList"></ul>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="site-footer">
+      <span>进度会自动保存在本机浏览器</span>
+      <span class="footer-sep">·</span>
+      <button class="footer-link" id="footerHelpBtn" type="button">玩法说明</button>
+      <span class="footer-sep">·</span>
+      <span>纯静态网页，可直接部署</span>
+    </footer>
+  </div>
+
+  <!-- 每日签到 -->
+  <div class="modal-layer" id="modalCheckin" hidden>
+    <div class="modal-scrim" data-close-modal></div>
+    <section class="modal-card modal-checkin" role="dialog" aria-modal="true" aria-labelledby="checkinTitle" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <span class="modal-eyebrow">每日福利</span>
+          <h2 id="checkinTitle">每日签到</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭签到">
+          <svg class="icon"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="checkinBody"></div>
+    </section>
+  </div>
+
+  <!-- 鱼护仓库 -->
+  <div class="modal-layer" id="modalWarehouse" hidden>
+    <div class="modal-scrim" data-close-modal></div>
+    <section class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="warehouseTitle" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <span class="modal-eyebrow">渔获存放处</span>
+          <h2 id="warehouseTitle">鱼护仓库</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭仓库">
+          <svg class="icon"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="warehouseBody"></div>
+    </section>
+  </div>
+
+  <!-- 渔具商店 -->
+  <div class="modal-layer" id="modalShop" hidden>
+    <div class="modal-scrim" data-close-modal></div>
+    <section class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="shopTitle" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <span class="modal-eyebrow">湖畔渔具店</span>
+          <h2 id="shopTitle">渔具商店</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭商店">
+          <svg class="icon"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="shopBody"></div>
+    </section>
+  </div>
+
+  <!-- 玩法说明 -->
+  <div class="modal-layer" id="modalHelp" hidden>
+    <div class="modal-scrim" data-close-modal></div>
+    <section class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="helpTitle" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <span class="modal-eyebrow">新手指南</span>
+          <h2 id="helpTitle">玩法说明</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭玩法说明">
+          <svg class="icon"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="helpBody"></div>
+    </section>
+  </div>
+
+  <!-- 搏鱼转盘 -->
+  <div class="modal-layer fight-layer" id="modalFight" hidden>
+    <div class="modal-scrim"></div>
+    <section class="modal-card fight-card" role="dialog" aria-modal="true" aria-labelledby="fightTitle" tabindex="-1">
+      <header class="fight-head">
+        <div>
+          <span class="modal-eyebrow">鱼儿上钩了</span>
+          <h2 id="fightTitle">搏鱼转盘</h2>
+        </div>
+        <span class="fight-round-chip" id="fightRoundChip" aria-live="polite">准备转动</span>
+      </header>
+      <div class="fight-top">
+        <div class="fight-fish" id="fightFish"></div>
+        <div class="fight-wheel-col">
+          <div class="wheel-wrap">
+            <div class="wheel-pointer" aria-hidden="true"></div>
+            <div class="wheel-ring">
+              <canvas id="wheelCanvas" width="720" height="720" aria-label="绿、黄、红三色搏鱼转盘"></canvas>
+            </div>
+            <div class="wheel-hub" id="wheelHub"><span id="wheelHubText">?</span></div>
+          </div>
+          <div class="wheel-ratio" id="wheelRatio" role="group" aria-label="扇区占比：绿区 30%，黄区 20%，红区 50%">
+            <span class="ratio-chip ratio-green"><i aria-hidden="true"></i>绿 <b id="ratioGreen">30%</b></span>
+            <span class="ratio-chip ratio-yellow"><i aria-hidden="true"></i>黄 <b id="ratioYellow">20%</b></span>
+            <span class="ratio-chip ratio-red"><i aria-hidden="true"></i>红 <b id="ratioRed">50%</b></span>
+          </div>
+        </div>
+      </div>
+      <div class="fight-info" id="fightInfo"></div>
+      <div class="fight-actions" id="fightActions">
+        <button class="btn btn-primary btn-spin" id="spinBtn" type="button">转动转盘</button>
+        <p class="fight-hint">点击「转动转盘」开始，再点击「停止！」定格 · 绿色必上鱼，黄色看鱼重，红色可能断线</p>
+      </div>
+      <div class="fight-result" id="fightResult" role="status" aria-live="polite" hidden></div>
+    </section>
+  </div>
+
+  <div class="toast-stack" id="toastStack" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript">这个游戏需要启用 JavaScript 才能运行，请在浏览器设置中开启后刷新页面。</div>
+  </noscript>
+
+  <script src="./js/data.js" defer></script>
+  <script src="./js/scene.js" defer></script>
+  <script src="./js/game.js" defer></script>
+</body>
+</html>
