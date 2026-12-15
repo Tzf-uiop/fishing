@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a3b47">
-  <meta name="description" content="湖心垂钓：一款 2D 休闲钓鱼游戏。抛竿、提竿、转盘搏鱼，把渔获存入仓库出售，升级鱼竿、鱼线和鱼饵，每天签到领金币。">
+  <meta name="description" content="湖心垂钓：一款 2D 休闲钓鱼游戏。在湖心垂钓与星月秘境之间切换，抛竿、提竿、转盘搏鱼，用金币购买人物与小船皮肤，把渔获存入仓库出售，升级鱼竿、鱼线和鱼饵。">
   <title>湖心垂钓 · 2D 休闲钓鱼游戏</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -90,6 +90,26 @@
     <symbol id="icon-check" viewBox="0 0 24 24">
       <path d="m5 12.5 4.4 4.4L19 6.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
+    <symbol id="icon-scene" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m3 18.5 6.2-10 4.2 6 2.6-3.4L21 18.5Z"/>
+        <circle cx="17.4" cy="5.5" r="2.2"/>
+        <path d="M3 21h18"/>
+      </g>
+    </symbol>
+    <symbol id="icon-skin" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 4h8l4 3-2.2 3.4-2-1.2V20H8.2V9.2l-2 1.2L4 7Z"/>
+        <path d="M9.4 4a2.6 2.6 0 0 0 5.2 0"/>
+      </g>
+    </symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5.5" y="10" width="13" height="10" rx="2.4"/>
+        <path d="M8.5 10V7.8a3.5 3.5 0 0 1 7 0V10"/>
+        <circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none"/>
+      </g>
+    </symbol>
   </svg>
 
   <div class="page">
@@ -132,6 +152,14 @@
           <svg class="icon"><use href="#icon-shop"></use></svg>
           <span>商店</span>
         </button>
+        <button class="nav-btn" id="sceneBtn" type="button" title="切换垂钓场景" aria-label="切换垂钓场景">
+          <svg class="icon"><use href="#icon-scene"></use></svg>
+          <span>场景</span>
+        </button>
+        <button class="nav-btn" id="skinBtn" type="button" title="更换人物与船皮肤" aria-label="更换人物与船皮肤">
+          <svg class="icon"><use href="#icon-skin"></use></svg>
+          <span>皮肤</span>
+        </button>
         <button class="nav-btn" id="helpBtn" type="button" title="查看玩法说明" aria-label="查看玩法说明">
           <svg class="icon"><use href="#icon-help"></use></svg>
           <span>玩法</span>
@@ -150,8 +178,8 @@
             <span class="status-dot" id="statusDot" aria-hidden="true"></span>
             <span id="statusBanner" role="status" aria-live="polite">点击「抛竿」，把鱼钩甩进湖里。</span>
           </div>
-          <div class="stage-meta" aria-hidden="true">
-            <span class="meta-chip"><i class="meta-sun"></i>晴 · 微风</span>
+          <div class="stage-meta">
+            <span class="meta-chip"><i class="meta-sun" id="sceneIcon" aria-hidden="true"></i><span id="sceneNameChip">湖心垂钓</span></span>
             <span class="meta-chip" id="pondCountChip">湖中鱼群 10 尾</span>
           </div>
         </div>
@@ -317,6 +345,40 @@
         </button>
       </header>
       <div class="modal-body" id="shopBody"></div>
+    </section>
+  </div>
+
+  <!-- 场景选择 -->
+  <div class="modal-layer" id="modalScene" hidden>
+    <div class="modal-scrim" data-close-modal></div>
+    <section class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="sceneTitle" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <span class="modal-eyebrow">换个地方下竿</span>
+          <h2 id="sceneTitle">垂钓场景</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭场景选择">
+          <svg class="icon"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="sceneBody"></div>
+    </section>
+  </div>
+
+  <!-- 皮肤 -->
+  <div class="modal-layer" id="modalSkin" hidden>
+    <div class="modal-scrim" data-close-modal></div>
+    <section class="modal-card modal-xwide" role="dialog" aria-modal="true" aria-labelledby="skinTitle" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <span class="modal-eyebrow">湖畔衣装铺</span>
+          <h2 id="skinTitle">皮肤</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭皮肤界面">
+          <svg class="icon"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="skinBody"></div>
     </section>
   </div>
 

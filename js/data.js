@@ -436,6 +436,237 @@
     LINE_REPAIR_PER_LEVEL: 8
   };
 
+  const SCENES = [
+    {
+      id: 'lake',
+      name: '湖心垂钓',
+      subtitle: '晴日湖面 · 经典垂钓',
+      desc: '微风轻拂的晴日湖面，鱼群种类均衡，适合悠然下竿。',
+      fee: 0,
+      weightBoost: 1,
+      weather: '晴 · 微风',
+      theme: 'day'
+    },
+    {
+      id: 'starlit',
+      name: '星月秘境',
+      subtitle: '星夜湖面 · 珍稀鱼群聚集',
+      desc: '月光洒满湖面，稀有鱼出现占比提升到 40%、传说鱼 10%，鱼群体重也更高；支付一次入场费即可永久解锁。',
+      fee: 300,
+      weightBoost: 1.35,
+      rarityShares: { other: 0.5, rare: 0.4, legendary: 0.1 },
+      weather: '星夜 · 微风',
+      theme: 'night'
+    }
+  ];
+
+  const SCENE_BY_ID = {};
+  SCENES.forEach(function (scene) {
+    SCENE_BY_ID[scene.id] = scene;
+  });
+
+  // 5 套普通人物皮肤 + 1 套彩蛋隐藏皮肤。
+  const CHARACTER_SKINS = [
+    {
+      id: 'straw',
+      name: '青箬渔夫',
+      desc: '斗笠、橘色背心与青色围巾，湖畔最经典的打扮。',
+      hidden: false,
+      price: 0,
+      style: 'straw',
+      glow: null,
+      colors: {
+        skin: '#f2c49b', skinShade: '#e3b184', hair: '#3d2b21',
+        shirt: '#f4e3c1', vest: '#e27b3f', sleeve: '#f4e3c1', pants: '#274658', shoes: '#4b3629',
+        belt: '#5a3e29', buckle: '#e9ba62', scarf: '#2f8b8f',
+        hat: '#edc46c', hatStroke: '#b7893d', hatBand: '#c7563d',
+        outline: 'rgba(70, 45, 30, 0.22)'
+      }
+    },
+    {
+      id: 'crimson',
+      name: '赤霞侠客',
+      desc: '红巾束发，赤色短褂，像一位浪迹湖上的侠客。',
+      hidden: false,
+      price: 180,
+      style: 'bandana',
+      glow: null,
+      colors: {
+        skin: '#efbf95', skinShade: '#dba87f', hair: '#2c211d',
+        shirt: '#f4e6cd', vest: '#b63f38', sleeve: '#f4e6cd', pants: '#2d3544', shoes: '#3a2a22',
+        belt: '#3b2a21', buckle: '#f2c96b', scarf: '#f0c96b',
+        hat: '#c94537', hatStroke: '#8c2c25', hatBand: '#f2c96b',
+        outline: 'rgba(70, 40, 30, 0.24)'
+      }
+    },
+    {
+      id: 'snow',
+      name: '雪原旅人',
+      desc: '蓝色兜帽外套配雪白毛领，来自北方的雪原旅人。',
+      hidden: false,
+      price: 280,
+      style: 'hood',
+      glow: null,
+      colors: {
+        skin: '#f5d0aa', skinShade: '#e2b58a', hair: '#6b4630',
+        shirt: '#eef4f9', vest: '#3f6f9e', sleeve: '#3f6f9e', pants: '#33475b', shoes: '#4a3a2e',
+        belt: '#5a4433', buckle: '#d9c08a', scarf: '#f7f2e8',
+        hat: '#4e86b5', hatStroke: '#2f5f87', hatBand: '#f7f3ea',
+        outline: 'rgba(42, 62, 82, 0.22)'
+      }
+    },
+    {
+      id: 'bamboo',
+      name: '竹影童子',
+      desc: '青竹斗笠与竹叶绿短褂，湖畔最机灵的小钓童。',
+      hidden: false,
+      price: 220,
+      style: 'straw',
+      glow: null,
+      colors: {
+        skin: '#f4c9a0', skinShade: '#e0b188', hair: '#3a2b20',
+        shirt: '#f6e8c8', vest: '#4f8f60', sleeve: '#f6e8c8', pants: '#39564a', shoes: '#49382b',
+        belt: '#5b3e29', buckle: '#e9ba62', scarf: '#f1cd70',
+        hat: '#86b86b', hatStroke: '#4d774b', hatBand: '#e8c26a',
+        outline: 'rgba(40, 65, 45, 0.22)'
+      }
+    },
+    {
+      id: 'tinker',
+      name: '机巧钓师',
+      desc: '皮帽、黄铜护目镜与工具马甲，把机械感带上小船。',
+      hidden: false,
+      price: 380,
+      style: 'cap',
+      glow: null,
+      colors: {
+        skin: '#edbe93', skinShade: '#d9a87e', hair: '#2a211b',
+        shirt: '#2f7f86', vest: '#8a5a36', sleeve: '#2f7f86', pants: '#3a3230', shoes: '#2c2521',
+        belt: '#4a3527', buckle: '#d9a441', scarf: '#e3b23c',
+        hat: '#6b4a2e', hatStroke: '#3f2a1a', hatBand: '#d9a441',
+        lens: '#9fe6e6', frame: '#d9a441', outline: 'rgba(55, 38, 25, 0.24)'
+      }
+    },
+    {
+      id: 'celestial',
+      name: '星辉钓仙',
+      desc: '以月光为衣、星屑为饰的钓仙，只在彩蛋中出现。',
+      hidden: true,
+      style: 'crescent',
+      glow: '#bfeaff',
+      colors: {
+        skin: '#f7dcc2', skinShade: '#e8c3a3', hair: '#e8efff',
+        shirt: '#eaf7ff', vest: '#9fc7e8', sleeve: '#eaf7ff', pants: '#d7e8f4', shoes: '#c0d8e8',
+        belt: '#b9d6eb', buckle: '#fff2b0', scarf: '#ffe9a8',
+        hat: '#fff2b8', hatStroke: '#bda96a', hatBand: '#a7e8ff',
+        star: '#fff6c8', outline: 'rgba(80, 120, 150, 0.2)'
+      }
+    }
+  ];
+
+  const CHARACTER_SKIN_BY_ID = {};
+  CHARACTER_SKINS.forEach(function (skin) {
+    CHARACTER_SKIN_BY_ID[skin.id] = skin;
+  });
+
+  // 5 套普通小船皮肤 + 1 套彩蛋隐藏皮肤。
+  const BOAT_SKINS = [
+    {
+      id: 'wood',
+      name: '原木小舟',
+      desc: '一块原木挖成的小舟，船头挂着暖黄的小灯。',
+      hidden: false,
+      price: 0,
+      style: 'wood',
+      glow: null,
+      colors: {
+        hullTop: '#a87143', hullMid: '#8a5832', hullBottom: '#643a22',
+        hullStroke: '#4e2f1c', rim: '#d4a066', rimStroke: 'rgba(80, 46, 24, 0.55)',
+        plank: 'rgba(72, 42, 25, 0.35)', lantern: '#ffd77e', lanternStroke: 'rgba(79, 52, 34, 0.7)',
+        bucket: '#d7b37e', bucketStroke: 'rgba(83, 53, 31, 0.6)', accent: '#d4a066', detail: '#f0dca6'
+      }
+    },
+    {
+      id: 'crimson',
+      name: '朱漆画舫',
+      desc: '朱红漆面配描金船舷，船头悬着一盏小红灯笼。',
+      hidden: false,
+      price: 240,
+      style: 'crimson',
+      glow: null,
+      colors: {
+        hullTop: '#c94c40', hullMid: '#a43831', hullBottom: '#782723',
+        hullStroke: '#5a1a19', rim: '#ecc06a', rimStroke: 'rgba(90, 45, 20, 0.6)',
+        plank: 'rgba(90, 30, 22, 0.35)', lantern: '#ff6b5a', lanternStroke: 'rgba(90, 27, 23, 0.75)',
+        bucket: '#d6a75f', bucketStroke: 'rgba(80, 45, 25, 0.55)', accent: '#f3c969', detail: '#ffe9a3'
+      }
+    },
+    {
+      id: 'bamboo',
+      name: '青竹筏',
+      desc: '青竹用麻绳扎成的筏子，轻巧又接地气。',
+      hidden: false,
+      price: 180,
+      style: 'bamboo',
+      glow: null,
+      colors: {
+        hullTop: '#8fbd62', hullMid: '#6f9e4b', hullBottom: '#4b7734',
+        hullStroke: '#365628', rim: '#e2c88f', rimStroke: 'rgba(90, 70, 35, 0.65)',
+        plank: 'rgba(62, 95, 42, 0.4)', lantern: '#ffe28c', lanternStroke: 'rgba(70, 55, 25, 0.65)',
+        bucket: '#c9a86a', bucketStroke: 'rgba(80, 58, 30, 0.55)', accent: '#d7b06a', detail: '#f0dca6'
+      }
+    },
+    {
+      id: 'frost',
+      name: '霜雪独木舟',
+      desc: '霜白的船身和浅蓝船舷，船头堆着一小捧不化的雪。',
+      hidden: false,
+      price: 320,
+      style: 'frost',
+      glow: null,
+      colors: {
+        hullTop: '#e8f2f6', hullMid: '#bcd5e3', hullBottom: '#8bafc6',
+        hullStroke: '#4e728d', rim: '#7ea6c2', rimStroke: 'rgba(42, 77, 102, 0.6)',
+        plank: 'rgba(86, 119, 143, 0.28)', lantern: '#ffe9a8', lanternStroke: 'rgba(74, 96, 117, 0.7)',
+        bucket: '#dfeaf0', bucketStroke: 'rgba(83, 111, 131, 0.55)', accent: '#ffffff', detail: '#f7fbff'
+      }
+    },
+    {
+      id: 'steam',
+      name: '蒸汽小艇',
+      desc: '黄铜包边的铁壳小艇，小烟囱咕嘟咕嘟冒着蒸汽。',
+      hidden: false,
+      price: 460,
+      style: 'steam',
+      glow: null,
+      colors: {
+        hullTop: '#6c7682', hullMid: '#4a5561', hullBottom: '#303944',
+        hullStroke: '#1e262f', rim: '#d6a74e', rimStroke: 'rgba(30, 35, 40, 0.7)',
+        plank: 'rgba(28, 35, 43, 0.4)', lantern: '#ffdf85', lanternStroke: 'rgba(30, 30, 35, 0.75)',
+        bucket: '#b88e4f', bucketStroke: 'rgba(40, 32, 20, 0.6)', accent: '#e3b35b', detail: '#f4d58a'
+      }
+    },
+    {
+      id: 'moon',
+      name: '月华星舟',
+      desc: '以星辉为灯、月牙为饰的神舟，船身像盛着一小片夜空。',
+      hidden: true,
+      style: 'moon',
+      glow: '#7fd8ff',
+      colors: {
+        hullTop: '#263c63', hullMid: '#15284a', hullBottom: '#0a1730',
+        hullStroke: '#3f6696', rim: '#bfe8ff', rimStroke: 'rgba(158, 220, 255, 0.55)',
+        plank: 'rgba(120, 180, 255, 0.18)', lantern: '#fff1b8', lanternStroke: 'rgba(180, 220, 255, 0.75)',
+        bucket: '#7f9ec5', bucketStroke: 'rgba(140, 188, 235, 0.55)', accent: '#ffe59a', detail: '#d8f4ff'
+      }
+    }
+  ];
+
+  const BOAT_SKIN_BY_ID = {};
+  BOAT_SKINS.forEach(function (skin) {
+    BOAT_SKIN_BY_ID[skin.id] = skin;
+  });
+
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
   }
@@ -489,6 +720,59 @@
     };
   }
 
+  function speciesRarityGroup(species) {
+    if (species.rarity === 'rare') return 'rare';
+    if (species.rarity === 'legendary') return 'legendary';
+    return 'other';
+  }
+
+  const RARITY_GROUP_BASE = { other: 0, rare: 0, legendary: 0 };
+  SPECIES.forEach(function (species) {
+    RARITY_GROUP_BASE[speciesRarityGroup(species)] += species.spawn;
+  });
+
+  function sceneSpeciesWeight(species, sceneId) {
+    const scene = SCENE_BY_ID[sceneId] || SCENE_BY_ID.lake;
+    if (!scene.rarityShares) return species.spawn;
+    const group = speciesRarityGroup(species);
+    const targetShare = Number(scene.rarityShares[group]);
+    const baseTotal = RARITY_GROUP_BASE[group];
+    if (!Number.isFinite(targetShare) || targetShare <= 0 || !baseTotal) return 0;
+    // 先决定“其他 / 稀有 / 传说”的总占比，再在组内按原出现权重细分。
+    return targetShare * (species.spawn / baseTotal);
+  }
+
+  function sceneFishWeight(species, weight, sceneId) {
+    const scene = SCENE_BY_ID[sceneId] || SCENE_BY_ID.lake;
+    const boost = Number(scene.weightBoost) || 1;
+    const base = Number(weight) || 0;
+    return Math.max(0.05, Math.round(Math.min(species.max, base * boost) * 100) / 100);
+  }
+
+  function sceneRarityStats(sceneId) {
+    let totalWeight = 0;
+    let rareWeight = 0;
+    let legendaryWeight = 0;
+    let otherWeight = 0;
+    SPECIES.forEach(function (species) {
+      const weight = sceneSpeciesWeight(species, sceneId);
+      totalWeight += weight;
+      if (species.rarity === 'rare') rareWeight += weight;
+      else if (species.rarity === 'legendary') legendaryWeight += weight;
+      else otherWeight += weight;
+    });
+    return {
+      totalWeight: totalWeight,
+      rareWeight: rareWeight,
+      legendaryWeight: legendaryWeight,
+      otherWeight: otherWeight,
+      rareShare: rareWeight / totalWeight,
+      legendaryShare: legendaryWeight / totalWeight,
+      otherShare: otherWeight / totalWeight,
+      boostedShare: (rareWeight + legendaryWeight) / totalWeight
+    };
+  }
+
   // 找到最重的鱼时用于计算断线风险区间。
   const MAX_FISH_WEIGHT = SPECIES.reduce(function (max, species) {
     return Math.max(max, species.max);
@@ -501,6 +785,12 @@
     RODS: RODS,
     LINES: LINES,
     BAITS: BAITS,
+    SCENES: SCENES,
+    SCENE_BY_ID: SCENE_BY_ID,
+    CHARACTER_SKINS: CHARACTER_SKINS,
+    CHARACTER_SKIN_BY_ID: CHARACTER_SKIN_BY_ID,
+    BOAT_SKINS: BOAT_SKINS,
+    BOAT_SKIN_BY_ID: BOAT_SKIN_BY_ID,
     CONFIG: CONFIG,
     MAX_FISH_WEIGHT: MAX_FISH_WEIGHT,
     helpers: {
@@ -512,7 +802,10 @@
       percent: percent,
       yellowChance: yellowChance,
       lineSnapChance: lineSnapChance,
-      wheelShares: wheelShares
+      wheelShares: wheelShares,
+      sceneSpeciesWeight: sceneSpeciesWeight,
+      sceneRarityStats: sceneRarityStats,
+      sceneFishWeight: sceneFishWeight
     }
   };
 })();

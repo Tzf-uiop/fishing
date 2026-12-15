@@ -11,6 +11,12 @@
   const LINES = D.LINES;
   const BAITS = D.BAITS;
   const RARITY = D.RARITY;
+  const SCENES = D.SCENES;
+  const SCENE_BY_ID = D.SCENE_BY_ID;
+  const CHARACTER_SKINS = D.CHARACTER_SKINS;
+  const CHARACTER_SKIN_BY_ID = D.CHARACTER_SKIN_BY_ID;
+  const BOAT_SKINS = D.BOAT_SKINS;
+  const BOAT_SKIN_BY_ID = D.BOAT_SKIN_BY_ID;
   const CFG = D.CONFIG;
   const T = CFG.TIMING;
   const TAU = Math.PI * 2;
@@ -27,6 +33,8 @@
     checkinDot: $('checkinDot'),
     warehouseBtn: $('warehouseBtn'),
     shopBtn: $('shopBtn'),
+    sceneBtn: $('sceneBtn'),
+    skinBtn: $('skinBtn'),
     helpBtn: $('helpBtn'),
     soundBtn: $('soundBtn'),
     soundOnIcon: $('soundOnIcon'),
@@ -36,6 +44,8 @@
     bitePrompt: $('bitePrompt'),
     biteBar: $('biteBar'),
     pondCountChip: $('pondCountChip'),
+    sceneNameChip: $('sceneNameChip'),
+    sceneIcon: $('sceneIcon'),
     statusBanner: $('statusBanner'),
     statusWrap: document.querySelector('.stage-status-wrap'),
     probBar: $('probBar'),
@@ -73,11 +83,15 @@
     modalCheckin: $('modalCheckin'),
     modalWarehouse: $('modalWarehouse'),
     modalShop: $('modalShop'),
+    modalScene: $('modalScene'),
+    modalSkin: $('modalSkin'),
     modalHelp: $('modalHelp'),
     modalFight: $('modalFight'),
     checkinBody: $('checkinBody'),
     warehouseBody: $('warehouseBody'),
     shopBody: $('shopBody'),
+    sceneBody: $('sceneBody'),
+    skinBody: $('skinBody'),
     helpBody: $('helpBody'),
     fightFish: $('fightFish'),
     fightInfo: $('fightInfo'),
@@ -95,6 +109,7 @@
     toastStack: $('toastStack')
   };
   els.topbar = document.querySelector('.topbar');
+  els.stageCard = document.querySelector('.stage-card');
 
   if (!els.lake || !els.castBtn) return;
 
@@ -155,7 +170,7 @@
 
   function makeDefaultState() {
     return {
-      version: 1,
+      version: 3,
       coins: 0,
       baitCount: 30,
       baitLvl: 1,
@@ -169,6 +184,13 @@
       totalSoldCoins: 0,
       biggest: null,
       soundOn: true,
+      sceneId: 'lake',
+      unlockedScenes: ['lake'],
+      characterSkin: 'straw',
+      boatSkin: 'wood',
+      ownedCharacterSkins: ['straw'],
+      ownedBoatSkins: ['wood'],
+      hiddenSkinsUnlocked: false,
       history: []
     };
   }
@@ -245,6 +267,62 @@
     fresh.totalCaught = safeInt(data.totalCaught, 0, 0, 100000000);
     fresh.totalSoldCoins = safeInt(data.totalSoldCoins, 0, 0, 1000000000);
     fresh.soundOn = data.soundOn !== false;
+    const unlockedScenes = ['lake'];
+    if (Array.isArray(data.unlockedScenes)) {
+      data.unlockedScenes.forEach(function (sceneId) {
+        if (SCENE_BY_ID[sceneId] && unlockedScenes.indexOf(sceneId) === -1) unlockedScenes.push(sceneId);
+      });
+    }
+    fresh.unlockedScenes = unlockedScenes;
+    fresh.sceneId = SCENE_BY_ID[data.sceneId] && unlockedScenes.indexOf(data.sceneId) !== -1 ? data.sceneId : 'lake';
+    fresh.hiddenSkinsUnlocked = data.hiddenSkinsUnlocked === true;
+
+    const ownedCharacterSkins = ['straw'];
+    if (Array.isArray(data.ownedCharacterSkins)) {
+      data.ownedCharacterSkins.forEach(function (skinId) {
+        const ownedSkin = CHARACTER_SKIN_BY_ID[skinId];
+        if (ownedSkin && !ownedSkin.hidden && ownedCharacterSkins.indexOf(ownedSkin.id) === -1) {
+          ownedCharacterSkins.push(ownedSkin.id);
+        }
+      });
+    } else {
+      // 旧版本没有皮肤购买记录：把当前正在使用的普通皮肤保留为已拥有，避免升级后丢失装扮。
+      const legacyCharacter = CHARACTER_SKIN_BY_ID[data.characterSkin];
+      if (legacyCharacter && !legacyCharacter.hidden && ownedCharacterSkins.indexOf(legacyCharacter.id) === -1) {
+        ownedCharacterSkins.push(legacyCharacter.id);
+      }
+    }
+    const ownedBoatSkins = ['wood'];
+    if (Array.isArray(data.ownedBoatSkins)) {
+      data.ownedBoatSkins.forEach(function (skinId) {
+        const ownedSkin = BOAT_SKIN_BY_ID[skinId];
+        if (ownedSkin && !ownedSkin.hidden && ownedBoatSkins.indexOf(ownedSkin.id) === -1) {
+          ownedBoatSkins.push(ownedSkin.id);
+        }
+      });
+    } else {
+      const legacyBoat = BOAT_SKIN_BY_ID[data.boatSkin];
+      if (legacyBoat && !legacyBoat.hidden && ownedBoatSkins.indexOf(legacyBoat.id) === -1) {
+        ownedBoatSkins.push(legacyBoat.id);
+      }
+    }
+    fresh.ownedCharacterSkins = ownedCharacterSkins;
+    fresh.ownedBoatSkins = ownedBoatSkins;
+
+    const storedCharacter = CHARACTER_SKIN_BY_ID[data.characterSkin];
+    const characterAllowed = storedCharacter && (storedCharacter.hidden
+      ? fresh.hiddenSkinsUnlocked
+      : ownedCharacterSkins.indexOf(storedCharacter.id) !== -1);
+    fresh.characterSkin = characterAllowed
+      ? storedCharacter.id
+      : CHARACTER_SKINS[0].id;
+    const storedBoat = BOAT_SKIN_BY_ID[data.boatSkin];
+    const boatAllowed = storedBoat && (storedBoat.hidden
+      ? fresh.hiddenSkinsUnlocked
+      : ownedBoatSkins.indexOf(storedBoat.id) !== -1);
+    fresh.boatSkin = boatAllowed
+      ? storedBoat.id
+      : BOAT_SKINS[0].id;
     fresh.warehouse = Array.isArray(data.warehouse)
       ? data.warehouse.slice(0, 600).map(normalizeStoredFish).filter(Boolean)
       : [];
@@ -266,6 +344,7 @@
 
   let state = loadState();
   let lastKnownDate = dateKey();
+  let soundEgg = { step: 0, cycles: 0, lastAt: 0 };
 
   function saveState() {
     if (!storageAvailable) return;
@@ -398,6 +477,13 @@
     [392, 523.25, 659.25, 783.99].forEach(function (frequency, index) {
       tone(frequency, index * 0.07, 0.24, 'triangle', 0.038);
     });
+  }
+
+  function playEasterEgg() {
+    [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach(function (frequency, index) {
+      tone(frequency, index * 0.075, 0.3, 'triangle', 0.042);
+    });
+    tone(2093, 0.52, 0.55, 'sine', 0.018);
   }
 
   /* ---------- 游戏状态 ---------- */
@@ -699,6 +785,18 @@
     els.soundBtn.setAttribute('aria-label', state.soundOn ? '关闭音效' : '开启音效');
     els.soundBtn.title = state.soundOn ? '音效：开' : '音效：关';
 
+    const currentScene = SCENE_BY_ID[state.sceneId] || SCENES[0];
+    const currentSceneStats = U.sceneRarityStats(currentScene.id);
+    els.sceneNameChip.textContent = currentScene.name;
+    els.sceneNameChip.title = currentScene.weather +
+      ' · 稀有 ' + formatShare(currentSceneStats.rareShare) +
+      ' / 传说 ' + formatShare(currentSceneStats.legendaryShare) +
+      ' / 其他 ' + formatShare(currentSceneStats.otherShare) +
+      (Number(currentScene.weightBoost) > 1 ? ' · 鱼群体重 ×' + currentScene.weightBoost : '');
+    els.sceneIcon.className = currentScene.theme === 'night' ? 'meta-moon' : 'meta-sun';
+    els.sceneBtn.title = '场景：' + currentScene.name;
+    els.sceneBtn.setAttribute('aria-label', '切换垂钓场景，当前' + currentScene.name);
+
     const rod = RODS[state.rodLvl - 1];
     const line = LINES[state.lineLvl - 1];
     const bait = BAITS[state.baitLvl - 1];
@@ -912,6 +1010,8 @@
     checkin: { el: els.modalCheckin, render: renderCheckin },
     warehouse: { el: els.modalWarehouse, render: renderWarehouse },
     shop: { el: els.modalShop, render: renderShop },
+    scene: { el: els.modalScene, render: renderScene },
+    skin: { el: els.modalSkin, render: renderSkin },
     help: { el: els.modalHelp, render: renderHelp }
   };
 
@@ -919,6 +1019,8 @@
     checkin: '签到',
     warehouse: '仓库',
     shop: '商店',
+    scene: '场景',
+    skin: '皮肤',
     help: '玩法说明'
   };
 
@@ -1317,6 +1419,415 @@
     if (activeModal && activeModal.name === 'shop') renderShop('bait-pack');
   }
 
+  /* ---------- 场景 ---------- */
+
+  function formatShare(value) {
+    return (Number(value) * 100).toFixed(1) + '%';
+  }
+
+  function scenePreviewSVG(sceneId) {
+    if (sceneId === 'starlit') {
+      return `
+        <svg class="scene-preview-svg" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="sceneNightSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#061326"/>
+              <stop offset=".58" stop-color="#18305d"/>
+              <stop offset="1" stop-color="#6d4c77"/>
+            </linearGradient>
+            <linearGradient id="sceneNightWater" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#1a4a73"/>
+              <stop offset="1" stop-color="#07142e"/>
+            </linearGradient>
+            <radialGradient id="sceneMoonHalo" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#eaf1ff" stop-opacity=".7"/>
+              <stop offset="1" stop-color="#8fb4ff" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="320" height="94" fill="url(#sceneNightSky)"/>
+          <circle cx="254" cy="37" r="48" fill="url(#sceneMoonHalo)"/>
+          <g fill="#dbe7ff">
+            <circle cx="32" cy="22" r="1.5"/><circle cx="65" cy="43" r="1"/>
+            <circle cx="94" cy="18" r="1.3"/><circle cx="123" cy="51" r="1"/>
+            <circle cx="151" cy="27" r="1.4"/><circle cx="190" cy="16" r="1.1"/>
+            <circle cx="210" cy="58" r="1"/><circle cx="288" cy="61" r="1.2"/>
+            <circle cx="303" cy="21" r="1.1"/><circle cx="262" cy="70" r="1"/>
+            <circle cx="48" cy="64" r=".9"/><circle cx="173" cy="63" r=".9"/>
+          </g>
+          <circle cx="254" cy="37" r="20" fill="#f8f1d8"/>
+          <circle cx="246" cy="33" r="4.5" fill="#cfc5aa" opacity=".45"/>
+          <circle cx="261" cy="43" r="5.5" fill="#cfc5aa" opacity=".38"/>
+          <path d="M0 96 48 61 86 86 137 52 180 84 226 64 278 90 320 70V106H0Z" fill="#1c2d54"/>
+          <path d="M0 102 62 82 112 98 168 76 224 98 278 82 320 96V110H0Z" fill="#101c34"/>
+          <rect y="94" width="320" height="56" fill="url(#sceneNightWater)"/>
+          <g fill="#b8d8ff">
+            <ellipse cx="252" cy="100" rx="27" ry="2.4" opacity=".4"/>
+            <ellipse cx="250" cy="108" rx="18" ry="2" opacity=".28"/>
+            <ellipse cx="254" cy="116" rx="25" ry="2.2" opacity=".18"/>
+            <ellipse cx="250" cy="126" rx="13" ry="1.7" opacity=".14"/>
+          </g>
+          <g transform="translate(50 84)">
+            <ellipse cx="43" cy="25" rx="55" ry="7" fill="#020e1c" opacity=".35"/>
+            <path d="M0 10Q7 21 23 21H58Q72 21 80 9Z" fill="#263c63" stroke="#0c1830" stroke-width="2"/>
+            <path d="M-2 6H82V11H-2Z" fill="#bfe8ff" opacity=".9"/>
+            <rect x="55" y="-2" width="10" height="9" rx="2" fill="#7f9ec5"/>
+            <path d="M78 -2V-17" stroke="#3f6696" stroke-width="2"/>
+            <circle cx="78" cy="-20" r="5" fill="#fff1b8"/>
+            <circle cx="78" cy="-20" r="10" fill="#ffe59a" opacity=".2"/>
+            <circle cx="27" cy="-6" r="5" fill="#f2c49b"/>
+            <path d="M21 -1Q27 -6 33 -1L35 10H19Z" fill="#e27b3f"/>
+            <path d="M24 -8Q27 -15 34 -13" stroke="#edc46c" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <path d="M34 -19 55 -31" stroke="#bfa36e" stroke-width="2"/>
+            <circle cx="102" cy="-4" r="2.6" fill="#f7f3a8" opacity=".8"/>
+            <circle cx="119" cy="22" r="2.2" fill="#b8f4ff" opacity=".7"/>
+            <circle cx="34" cy="41" r="2" fill="#b8f4ff" opacity=".65"/>
+            <circle cx="12" cy="27" r="2.4" fill="#f7f3a8" opacity=".7"/>
+          </g>
+          <path d="M0 96Q44 100 88 96T176 96T264 96T320 96" fill="none" stroke="#bcd9ff" stroke-width="1.5" opacity=".28"/>
+        </svg>`;
+    }
+    return `
+      <svg class="scene-preview-svg" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sceneDaySky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#4d9fcb"/>
+            <stop offset=".62" stop-color="#a8dbe6"/>
+            <stop offset="1" stop-color="#ffdca2"/>
+          </linearGradient>
+          <linearGradient id="sceneDayWater" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#329fb2"/>
+            <stop offset="1" stop-color="#0b4b64"/>
+          </linearGradient>
+        </defs>
+        <rect width="320" height="94" fill="url(#sceneDaySky)"/>
+        <circle cx="252" cy="38" r="44" fill="#ffe6a6" opacity=".28"/>
+        <circle cx="252" cy="38" r="20" fill="#fff3c7"/>
+        <path d="M18 31q10-10 21-2 9-11 22-3 12-2 15 8-28 4-58-3Z" fill="#ffffff" opacity=".72"/>
+        <path d="M0 96 48 61 86 86 137 52 180 84 226 64 278 90 320 70V106H0Z" fill="#6f9fa8"/>
+        <path d="M0 102 62 82 112 98 168 76 224 98 278 82 320 96V110H0Z" fill="#4f8384"/>
+        <path d="M137 52 131 63 137 60 142 63Z" fill="#fff8e0"/>
+        <path d="M278 90 273 98 278 96 282 98Z" fill="#fff8e0" opacity=".7"/>
+        <rect y="94" width="320" height="56" fill="url(#sceneDayWater)"/>
+        <g fill="#ffe5a8">
+          <ellipse cx="252" cy="100" rx="27" ry="2.4" opacity=".34"/>
+          <ellipse cx="250" cy="108" rx="18" ry="2" opacity=".24"/>
+          <ellipse cx="254" cy="116" rx="25" ry="2.2" opacity=".16"/>
+        </g>
+        <g transform="translate(50 84)">
+          <ellipse cx="43" cy="25" rx="55" ry="7" fill="#062332" opacity=".28"/>
+          <path d="M0 10Q7 21 23 21H58Q72 21 80 9Z" fill="#8a5832" stroke="#4e2f1c" stroke-width="2"/>
+          <path d="M-2 6H82V11H-2Z" fill="#d4a066"/>
+          <rect x="55" y="-2" width="10" height="9" rx="2" fill="#d7b37e"/>
+          <path d="M78 -2V-17" stroke="#4f3422" stroke-width="2"/>
+          <circle cx="78" cy="-20" r="5" fill="#ffd77e"/>
+          <circle cx="27" cy="-6" r="5" fill="#f2c49b"/>
+          <path d="M21 -1Q27 -6 33 -1L35 10H19Z" fill="#e27b3f"/>
+          <path d="M24 -8Q27 -15 34 -13" stroke="#edc46c" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path d="M34 -19 55 -31" stroke="#7a5a33" stroke-width="2"/>
+        </g>
+        <path d="M0 96Q44 100 88 96T176 96T264 96T320 96" fill="none" stroke="#e2faf4" stroke-width="1.5" opacity=".35"/>
+      </svg>`;
+  }
+
+  function renderScene() {
+    const cards = SCENES.map(function (sceneCfg) {
+      const stats = U.sceneRarityStats(sceneCfg.id);
+      const isCurrent = state.sceneId === sceneCfg.id;
+      const unlocked = state.unlockedScenes.indexOf(sceneCfg.id) !== -1;
+      const affordable = state.coins >= sceneCfg.fee;
+      let status;
+      if (isCurrent) status = '<span class="scene-status is-current">当前场景</span>';
+      else if (unlocked) status = '<span class="scene-status is-unlocked">已解锁</span>';
+      else status = '<span class="scene-status is-locked">未解锁</span>';
+      let button;
+      if (isCurrent) {
+        button = '<button class="btn btn-ghost scene-enter" type="button" disabled>当前场景</button>';
+      } else if (unlocked) {
+        button = '<button class="btn btn-primary scene-enter" type="button" data-scene-id="' + sceneCfg.id + '">前往</button>';
+      } else if (affordable) {
+        button = '<button class="btn btn-primary scene-enter" type="button" data-scene-id="' + sceneCfg.id + '">解锁并进入 · ' + U.formatCoins(sceneCfg.fee) + ' 金币</button>';
+      } else {
+        button = '<button class="btn scene-enter is-short" type="button" data-scene-id="' + sceneCfg.id + '">金币不足 · 需要 ' + U.formatCoins(sceneCfg.fee) + '</button>';
+      }
+      const feeText = sceneCfg.fee > 0
+        ? (unlocked ? '已永久解锁' : '入场费 ' + U.formatCoins(sceneCfg.fee) + ' 金币（一次）')
+        : '免费';
+      const boostText = (Number(sceneCfg.weightBoost) || 1) > 1
+        ? '鱼群体重 ×' + sceneCfg.weightBoost
+        : '基准鱼群体重';
+      return '<article class="scene-card' + (isCurrent ? ' is-current' : '') + (unlocked ? '' : ' is-locked') + '">' +
+        '<div class="scene-preview">' + scenePreviewSVG(sceneCfg.id) +
+        '<span class="scene-preview-tag">' + esc(sceneCfg.weather) + '</span></div>' +
+        '<div class="scene-copy">' +
+        '<div class="scene-title-row"><h3>' + esc(sceneCfg.name) + '</h3>' + status + '</div>' +
+        '<p class="scene-subtitle">' + esc(sceneCfg.subtitle) + '</p>' +
+        '<p class="scene-desc">' + esc(sceneCfg.desc) + '</p>' +
+        '<div class="scene-stats">' +
+        '<span>稀有 <strong>' + formatShare(stats.rareShare) + '</strong></span>' +
+        '<span>传说 <strong>' + formatShare(stats.legendaryShare) + '</strong></span>' +
+        '<span>其他 <strong>' + formatShare(stats.otherShare) + '</strong></span>' +
+        '</div>' +
+        '<p class="scene-boost">' + boostText + '</p>' +
+        '<div class="scene-foot"><span class="scene-fee">' + feeText + '</span>' + button + '</div>' +
+        '</div>' +
+        '</article>';
+    }).join('');
+    els.sceneBody.innerHTML =
+      '<div class="shop-purse"><span>我的金币</span><strong><svg class="icon" aria-hidden="true"><use href="#icon-coin"></use></svg>' + U.formatCoins(state.coins) + '</strong></div>' +
+      '<div class="scene-grid">' + cards + '</div>' +
+      '<p class="shop-note">入场费只在解锁时扣除一次；解锁后可以在已解锁场景之间免费往返。出现占比按各场景的鱼群生成规则计算，星月秘境的鱼体重额外提高到 ×' + (SCENE_BY_ID.starlit.weightBoost || 1) + '。</p>';
+  }
+
+  function chooseScene(sceneId) {
+    const sceneCfg = SCENE_BY_ID[sceneId];
+    if (!sceneCfg || mode !== 'idle' || sceneId === state.sceneId) return;
+    const wasUnlocked = state.unlockedScenes.indexOf(sceneId) !== -1;
+    if (!wasUnlocked) {
+      if (state.coins < sceneCfg.fee) {
+        showToast('金币不足，解锁「' + sceneCfg.name + '」需要 ' + U.formatCoins(sceneCfg.fee) + ' 金币。', 'warn');
+        return;
+      }
+      state.coins -= sceneCfg.fee;
+      state.unlockedScenes.push(sceneCfg.id);
+    }
+    state.sceneId = sceneCfg.id;
+    scene.setScene(sceneCfg.id, true);
+    logEvent(
+      (wasUnlocked ? '进入场景「' : '解锁并进入场景「') + sceneCfg.name + '」' +
+        (wasUnlocked ? '' : '，花费 ' + U.formatCoins(sceneCfg.fee) + ' 金币'),
+      wasUnlocked ? 'info' : 'upgrade'
+    );
+    saveState();
+    refreshUI();
+    if (activeModal && activeModal.name === 'scene') closeActiveModal();
+    if (wasUnlocked) {
+      playCoin();
+      showToast('已进入「' + sceneCfg.name + '」', 'info');
+    } else {
+      playUpgrade();
+      showToast('已永久解锁并进入「' + sceneCfg.name + '」', 'reward');
+    }
+  }
+
+  /* ---------- 皮肤 ---------- */
+
+  function characterSkinPreviewSVG(skin) {
+    const C = skin.colors;
+    const style = skin.style;
+    let back = '';
+    let front = '';
+    if (style === 'hood') {
+      back = '<ellipse cx="49" cy="43" rx="23" ry="24" fill="' + C.hat + '" stroke="' + C.hatStroke + '" stroke-width="2"/>';
+      front = '<path d="M28 48C28 34 37 25 50 25c12 0 21 9 21 22" fill="none" stroke="' + C.hatBand + '" stroke-width="6" stroke-linecap="round"/>';
+    } else {
+      back = '<ellipse cx="46" cy="39" rx="15" ry="11" fill="' + C.hair + '"/>';
+      if (style === 'straw') {
+        front = '<ellipse cx="50" cy="32" rx="29" ry="8" fill="' + C.hat + '" stroke="' + C.hatStroke + '" stroke-width="2"/>' +
+          '<path d="M33 32Q37 13 50 13t17 19Z" fill="' + C.hat + '" stroke="' + C.hatStroke + '" stroke-width="2"/>' +
+          '<path d="M36 27Q50 20 64 27" fill="none" stroke="' + C.hatBand + '" stroke-width="4" stroke-linecap="round"/>';
+      } else if (style === 'bandana') {
+        front = '<path d="M33 38Q50 27 67 38" fill="none" stroke="' + C.hat + '" stroke-width="8" stroke-linecap="round"/>' +
+          '<circle cx="32" cy="40" r="4.6" fill="' + C.hat + '" stroke="' + C.hatStroke + '" stroke-width="1.3"/>' +
+          '<path d="M29 42q-10 4-9 16l6-3q-1-7 6-10Z" fill="' + C.hat + '"/>';
+      } else if (style === 'cap') {
+        front = '<path d="M33 35Q37 16 51 15q15 1 17 19Z" fill="' + C.hat + '" stroke="' + C.hatStroke + '" stroke-width="2"/>' +
+          '<path d="M61 34q18 1 22 10-11-4-23-3Z" fill="' + C.hat + '" stroke="' + C.hatStroke + '" stroke-width="2"/>' +
+          '<path d="M36 28Q51 21 64 28" fill="none" stroke="' + C.hatBand + '" stroke-width="3.4" stroke-linecap="round"/>' +
+          '<path d="M34 36H66" stroke="' + C.hatStroke + '" stroke-width="2"/>' +
+          '<circle cx="45" cy="36" r="5" fill="' + C.frame + '"/><circle cx="57" cy="36" r="5" fill="' + C.frame + '"/>' +
+          '<circle cx="45" cy="36" r="3.2" fill="' + C.lens + '"/><circle cx="57" cy="36" r="3.2" fill="' + C.lens + '"/>';
+      } else if (style === 'crescent') {
+        front = '<path d="M56 45A15 15 0 1 1 50 18" fill="none" stroke="' + C.hat + '" stroke-width="4" stroke-linecap="round" opacity=".95"/>' +
+          '<path d="M34 36Q50 29 65 36" fill="none" stroke="' + C.hatBand + '" stroke-width="2" stroke-linecap="round"/>' +
+          '<path d="M30 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="' + C.star + '"/>' +
+          '<path d="M75 30l1.5 3.8 3.8 1.5-3.8 1.5-1.5 3.8-1.5-3.8-3.8-1.5 3.8-1.5Z" fill="' + C.star + '"/>' +
+          '<path d="M48 7l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z" fill="' + C.star + '"/>';
+      }
+    }
+    const halo = skin.glow ? '<circle cx="50" cy="46" r="41" fill="' + skin.glow + '" opacity=".16"/>' : '';
+    return '<svg class="skin-preview-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+      halo +
+      '<ellipse cx="50" cy="94" rx="31" ry="5.5" fill="rgba(23,67,76,.12)"/>' +
+      '<g stroke="' + C.outline + '" stroke-width="1.4" stroke-linejoin="round">' +
+      '<path d="M28 98V82c0-8 6-14 14-15h16c8 1 14 7 14 15v16Z" fill="' + C.shirt + '"/>' +
+      '<path d="M30 96V83c0-7 5-12 12-14h16c7 2 12 7 12 14v13Z" fill="' + C.vest + '"/>' +
+      '<path d="M50 69l-8 14h16Z" fill="' + C.shirt + '"/>' +
+      '<rect x="39" y="64" width="22" height="8" rx="4" fill="' + C.scarf + '"/>' +
+      '<path d="M41 70q-8 8-4 18l6-4q-2-7 7-11Z" fill="' + C.scarf + '"/>' +
+      '</g>' +
+      back +
+      '<ellipse cx="50" cy="44" rx="16" ry="17" fill="' + C.skin + '"/>' +
+      '<ellipse cx="34" cy="46" rx="3.2" ry="4" fill="' + C.skin + '"/>' +
+      '<circle cx="45" cy="44" r="1.7" fill="#26312f"/><circle cx="57" cy="44" r="1.7" fill="#26312f"/>' +
+      '<path d="M46 51q5 5 10 0" fill="none" stroke="#9e5b3f" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<circle cx="62" cy="50" r="2.6" fill="rgba(232,115,87,.28)"/>' +
+      front +
+      '</svg>';
+  }
+
+  function boatSkinPreviewSVG(skin) {
+    const C = skin.colors;
+    const style = skin.style;
+    const glow = skin.glow ? '<circle cx="66" cy="46" r="50" fill="' + skin.glow + '" opacity=".14"/>' : '';
+    let content = '';
+    if (style === 'bamboo') {
+      content = '<g stroke-linejoin="round">' +
+        '<rect x="12" y="42" width="108" height="12" rx="6" fill="' + C.hullTop + '" stroke="' + C.hullStroke + '" stroke-width="1.5"/>' +
+        '<rect x="16" y="52" width="100" height="11" rx="5.5" fill="' + C.hullMid + '" stroke="' + C.hullStroke + '" stroke-width="1.5"/>' +
+        '<rect x="20" y="62" width="92" height="10" rx="5" fill="' + C.hullBottom + '" stroke="' + C.hullStroke + '" stroke-width="1.5"/>' +
+        '<path d="M38 42V72M76 42V72" stroke="' + C.rim + '" stroke-width="6" stroke-linecap="round"/>' +
+        '<path d="M38 42V72M76 42V72" stroke="' + C.rimStroke + '" stroke-width="1.2" opacity=".7"/>' +
+        '<rect x="90" y="31" width="16" height="13" rx="3" fill="' + C.bucket + '" stroke="' + C.bucketStroke + '" stroke-width="1.4"/>' +
+        '</g>';
+    } else {
+      content = '<g stroke-linejoin="round">' +
+        '<path d="M14 44H118V50H14Z" fill="' + C.rim + '" stroke="' + C.rimStroke + '" stroke-width="1.4"/>' +
+        '<path d="M16 50 118 48Q111 67 84 71H48Q24 67 16 50Z" fill="' + C.hullMid + '" stroke="' + C.hullStroke + '" stroke-width="2"/>' +
+        '<path d="M18 51 115 50Q110 56 84 57H48Q29 56 18 51Z" fill="' + C.hullTop + '" opacity=".8"/>' +
+        '<path d="M21 60Q50 68 82 66T112 53" fill="none" stroke="' + C.hullBottom + '" stroke-width="2" opacity=".5"/>' +
+        '</g>';
+      if (style === 'wood' || style === 'frost' || style === 'steam') {
+        content += '<rect x="88" y="31" width="16" height="14" rx="3" fill="' + C.bucket + '" stroke="' + C.bucketStroke + '" stroke-width="1.4"/>' +
+          '<path d="M89 36H103M89 41H103" stroke="' + C.bucketStroke + '" stroke-width="1" opacity=".7"/>';
+      }
+      if (style === 'crimson') {
+        content += '<path d="M20 58Q50 68 82 66T112 53" fill="none" stroke="' + C.accent + '" stroke-width="3" opacity=".88"/>';
+      }
+      if (style === 'frost') {
+        content += '<path d="M94 47Q106 35 120 45l1 6H93Z" fill="#ffffff" opacity=".95"/>';
+      }
+      if (style === 'steam') {
+        content += '<rect x="32" y="21" width="11" height="24" rx="3" fill="' + C.hullMid + '" stroke="' + C.hullStroke + '" stroke-width="1.5"/>' +
+          '<rect x="29" y="18" width="17" height="5" rx="2" fill="' + C.accent + '"/>' +
+          '<path d="M43 49V70M70 49V72" stroke="' + C.accent + '" stroke-width="2" opacity=".7"/>' +
+          '<circle cx="38" cy="10" r="5" fill="#dfe7ec" opacity=".55"/>' +
+          '<circle cx="46" cy="5" r="4" fill="#dfe7ec" opacity=".4"/>';
+      }
+      if (style === 'moon') {
+        content += '<g fill="' + C.detail + '">' +
+          '<circle cx="34" cy="58" r="1.7"/><circle cx="51" cy="62" r="1.3"/>' +
+          '<circle cx="70" cy="60" r="1.7"/><circle cx="87" cy="56" r="1.3"/>' +
+          '</g>' +
+          '<path d="M40 54l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z" fill="' + C.accent + '"/>' +
+          '<path d="M96 52l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z" fill="' + C.accent + '"/>' +
+          '<path d="M116 32A9 9 0 1 0 110 16" fill="none" stroke="' + C.accent + '" stroke-width="3" stroke-linecap="round"/>';
+      }
+      if (style === 'crimson' || style === 'moon') {
+        content += '<path d="M104 44V29Q104 18 116 18" fill="none" stroke="' + C.rimStroke + '" stroke-width="2" stroke-linecap="round"/>' +
+          '<path d="M116 18V25" stroke="' + C.rimStroke + '" stroke-width="1.4"/>' +
+          '<ellipse cx="116" cy="32" rx="6" ry="8" fill="' + C.lantern + '" stroke="' + C.lanternStroke + '" stroke-width="1.4"/>' +
+          '<path d="M116 40V47" stroke="' + C.accent + '" stroke-width="2" stroke-linecap="round"/>';
+      } else {
+        content += '<path d="M110 44V28" stroke="' + C.hullStroke + '" stroke-width="2" stroke-linecap="round"/>' +
+          '<ellipse cx="110" cy="24" rx="5" ry="7" fill="' + C.lantern + '" stroke="' + C.lanternStroke + '" stroke-width="1.3"/>';
+      }
+    }
+    return '<svg class="skin-preview-svg" viewBox="0 0 132 88" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+      glow +
+      '<ellipse cx="66" cy="76" rx="53" ry="7" fill="rgba(23,67,76,.12)"/>' +
+      content +
+      '<path d="M6 78q18 5 36 0t36 0 36 0" fill="none" stroke="#a9d7dd" stroke-width="2" opacity=".65"/>' +
+      '</svg>';
+  }
+
+  function renderSkin(focusKey) {
+    const skinCard = els.modalSkin.querySelector('.modal-card');
+    const savedScroll = focusKey && skinCard ? skinCard.scrollTop : 0;
+
+    function skinSection(title, hint, kind, list, selectedId) {
+      const cards = list.map(function (skin) {
+        const isHidden = skin.hidden === true;
+        const locked = isHidden && !state.hiddenSkinsUnlocked;
+        const ownedList = kind === 'character' ? state.ownedCharacterSkins : state.ownedBoatSkins;
+        const owned = isHidden ? state.hiddenSkinsUnlocked : ownedList.indexOf(skin.id) !== -1;
+        const selected = skin.id === selectedId;
+        const price = Math.max(0, Number(skin.price) || 0);
+        const buying = !isHidden && !owned;
+        const affordable = state.coins >= price;
+        const preview = locked
+          ? '<div class="skin-lock-art"><svg class="icon" aria-hidden="true"><use href="#icon-lock"></use></svg><span>彩蛋解锁</span></div>'
+          : (kind === 'character' ? characterSkinPreviewSVG(skin) : boatSkinPreviewSVG(skin));
+        let label;
+        if (locked) label = '未解锁';
+        else if (selected) label = '使用中';
+        else if (owned) label = '换上';
+        else if (price > 0) label = '购买 · ' + U.formatCoins(price) + ' 金币';
+        else label = '领取';
+        const attr = locked || selected ? '' : (kind === 'character' ? ' data-character-skin="' + skin.id + '"' : ' data-boat-skin="' + skin.id + '"');
+        const buttonClass = 'skin-select-btn' + (buying ? ' is-buy' : '') + (buying && !affordable ? ' is-short' : '');
+        const displayName = locked ? '？？？' : esc(skin.name);
+        const displayDesc = locked ? '触发湖畔的神秘彩蛋后解锁。' : esc(skin.desc);
+        return '<article class="skin-card' + (selected ? ' is-selected' : '') + (locked ? ' is-locked' : '') +
+          (isHidden ? ' is-hidden' : '') + (buying ? ' is-unowned' : '') + '" data-skin-key="' + kind + '-' + skin.id + '" tabindex="-1">' +
+          '<div class="skin-thumb' + (locked ? ' is-locked' : '') + '">' + preview + '</div>' +
+          '<div class="skin-title-row"><h4>' + displayName + '</h4>' +
+          (isHidden ? '<span class="skin-hidden-badge">隐藏</span>' : '') + '</div>' +
+          '<p class="skin-desc">' + displayDesc + '</p>' +
+          '<button class="' + buttonClass + '" type="button"' + attr +
+          ' aria-label="' + label + ' ' + displayName + '"' + (locked || selected ? ' disabled' : '') + '>' + label + '</button>' +
+          '</article>';
+      }).join('');
+      return '<section class="skin-section">' +
+        '<div class="skin-section-head"><h3>' + title + '</h3><span>' + hint + '</span></div>' +
+        '<div class="skin-grid">' + cards + '</div>' +
+        '</section>';
+    }
+
+    els.skinBody.innerHTML =
+      '<div class="shop-purse"><span>我的金币</span><strong><svg class="icon" aria-hidden="true"><use href="#icon-coin"></use></svg>' + U.formatCoins(state.coins) + '</strong></div>' +
+      '<p class="skin-intro">皮肤只改变外观，不影响钓鱼属性。初始皮肤免费拥有；其余普通皮肤用金币购买一次即可永久拥有，之后可以随时免费切换。隐藏皮肤需要先触发湖畔的神秘彩蛋。</p>' +
+      skinSection('人物皮肤', '5 套常驻皮肤 + 1 套隐藏皮肤', 'character', CHARACTER_SKINS, state.characterSkin) +
+      skinSection('小船皮肤', '5 套常驻皮肤 + 1 套隐藏皮肤', 'boat', BOAT_SKINS, state.boatSkin) +
+      '<p class="shop-note">普通皮肤购买一次后永久拥有；隐藏皮肤由人物与船各一套组成，触发彩蛋后会同时解锁并自动换上。</p>';
+    if (skinCard) skinCard.scrollTop = savedScroll;
+
+    if (focusKey) {
+      window.requestAnimationFrame(function () {
+        const target = els.skinBody.querySelector('[data-skin-key="' + focusKey + '"]');
+        if (target) target.focus({ preventScroll: true });
+        else if (skinCard) skinCard.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  function applySkin(kind, skinId) {
+    const list = kind === 'character' ? CHARACTER_SKINS : BOAT_SKINS;
+    const skin = list.find(function (item) {
+      return item.id === skinId;
+    });
+    if (!skin) return;
+    if (skin.hidden && !state.hiddenSkinsUnlocked) return;
+    let purchased = false;
+    if (!skin.hidden) {
+      const ownedList = kind === 'character' ? state.ownedCharacterSkins : state.ownedBoatSkins;
+      if (ownedList.indexOf(skin.id) === -1) {
+        const price = Math.max(0, Number(skin.price) || 0);
+        if (state.coins < price) {
+          showToast('金币不足，购买「' + skin.name + '」还差 ' + U.formatCoins(price - state.coins) + ' 金币。', 'warn');
+          return;
+        }
+        state.coins -= price;
+        ownedList.push(skin.id);
+        purchased = true;
+      }
+    }
+    if (kind === 'character') state.characterSkin = skin.id;
+    else state.boatSkin = skin.id;
+    saveState();
+    if (purchased) {
+      logEvent('购买皮肤「' + skin.name + '」，花费 ' + U.formatCoins(skin.price) + ' 金币', 'sale');
+    }
+    if (scene) scene.setSkins(state.characterSkin, state.boatSkin);
+    refreshUI();
+    if (purchased) {
+      playCoin();
+      showToast('已购买并换上「' + skin.name + '」', 'sale');
+    } else {
+      showToast('已换上「' + skin.name + '」', 'info');
+    }
+    if (activeModal && activeModal.name === 'skin') renderSkin(kind + '-' + skin.id);
+  }
+
   /* ---------- 玩法说明 ---------- */
 
   function renderHelp() {
@@ -1340,6 +1851,10 @@
       {
         title: '仓库与商店',
         html: '钓到的鱼会先进入仓库，可以单条出售或全部出售换取金币。商店里可以升级鱼竿、鱼线 / 鱼钩和鱼饵，各 <strong>5 级</strong>：鱼竿和鱼线提高转盘绿区比例，鱼线还会降低断线风险。湖里还栖息着金鳟、金背鳜、白玉鲟和传说中的湖皇鲟等高价值鱼，它们出现机率低、体型大，能卖出更多金币。'
+      },
+      {
+        title: '场景与皮肤',
+        html: '顶部的「场景」可以切换垂钓地点。「星月秘境」的入场费为 <strong>300 金币</strong>，只需支付一次，解锁后可以随时免费往返；在那里，稀有鱼出现占比提升到 <strong>40%</strong>、传说鱼 <strong>10%</strong>，鱼群体重也提高到 ×1.35。「皮肤」里初始皮肤免费拥有，人物与小船各有 5 套常驻皮肤，其余普通皮肤需要用金币购买一次；皮肤只改变外观，不影响属性。湖畔还藏着一个与音量键有关的小彩蛋……'
       },
       {
         title: '每日签到',
@@ -1886,10 +2401,77 @@
 
   /* ---------- 事件 ---------- */
 
+  function trackSoundEgg(wasOn, isOn) {
+    const now = performance.now();
+    if (now - soundEgg.lastAt > 6000) {
+      soundEgg.step = 0;
+      soundEgg.cycles = 0;
+    }
+    soundEgg.lastAt = now;
+    if (wasOn && !isOn) {
+      soundEgg.step = 1;
+      return false;
+    }
+    if (!wasOn && isOn) {
+      if (soundEgg.step === 1) {
+        soundEgg.step = 0;
+        soundEgg.cycles += 1;
+        if (soundEgg.cycles >= 3) {
+          soundEgg.cycles = 0;
+          return true;
+        }
+      } else {
+        soundEgg.step = 0;
+      }
+    }
+    return false;
+  }
+
+  function unlockHiddenSkins() {
+    if (state.hiddenSkinsUnlocked) return;
+    const hiddenCharacter = CHARACTER_SKINS.find(function (skin) {
+      return skin.hidden;
+    }) || CHARACTER_SKINS[0];
+    const hiddenBoat = BOAT_SKINS.find(function (skin) {
+      return skin.hidden;
+    }) || BOAT_SKINS[0];
+    state.hiddenSkinsUnlocked = true;
+    state.characterSkin = hiddenCharacter.id;
+    state.boatSkin = hiddenBoat.id;
+    saveState();
+    if (scene) {
+      scene.setSkins(state.characterSkin, state.boatSkin);
+      scene.addSparkles(0.17, 0.31, '#ffe9a8');
+      scene.addSparkles(0.2, 0.33, '#bfeaff');
+    }
+    logEvent('触发湖畔彩蛋，获得隐藏皮肤「' + hiddenCharacter.name + '」和「' + hiddenBoat.name + '」', 'upgrade');
+    refreshUI();
+    if (activeModal && activeModal.name === 'skin') renderSkin();
+    playEasterEgg();
+    Array.from(els.toastStack.children).forEach(function (toast) {
+      if (toast.textContent.indexOf('音效已') !== -1) toast.remove();
+    });
+    showToast('彩蛋触发！解锁隐藏皮肤「' + hiddenCharacter.name + '」和「' + hiddenBoat.name + '」', 'reward');
+    if (els.stageCard) {
+      els.stageCard.classList.remove('egg-burst');
+      void els.stageCard.offsetWidth;
+      els.stageCard.classList.add('egg-burst');
+      window.setTimeout(function () {
+        els.stageCard.classList.remove('egg-burst');
+      }, 1500);
+    }
+  }
+
   function toggleSound() {
+    const wasOn = state.soundOn;
     state.soundOn = !state.soundOn;
     saveState();
     refreshUI();
+    const eggTriggered = !state.hiddenSkinsUnlocked && trackSoundEgg(wasOn, state.soundOn);
+    if (eggTriggered) {
+      unlockHiddenSkins();
+      return;
+    }
     if (state.soundOn) {
       ensureAudio();
       playCoin();
@@ -1993,6 +2575,27 @@
       return;
     }
 
+    const sceneButton = target.closest('[data-scene-id]');
+    if (sceneButton && activeModal && activeModal.name === 'scene') {
+      event.preventDefault();
+      chooseScene(sceneButton.getAttribute('data-scene-id'));
+      return;
+    }
+
+    const characterSkinButton = target.closest('[data-character-skin]');
+    if (characterSkinButton && activeModal && activeModal.name === 'skin') {
+      event.preventDefault();
+      applySkin('character', characterSkinButton.getAttribute('data-character-skin'));
+      return;
+    }
+
+    const boatSkinButton = target.closest('[data-boat-skin]');
+    if (boatSkinButton && activeModal && activeModal.name === 'skin') {
+      event.preventDefault();
+      applySkin('boat', boatSkinButton.getAttribute('data-boat-skin'));
+      return;
+    }
+
     if (target.closest('#resetSaveBtn')) {
       event.preventDefault();
       resetSave();
@@ -2009,6 +2612,8 @@
     els.checkinBtn.addEventListener('click', function () { openModal('checkin'); });
     els.warehouseBtn.addEventListener('click', function () { openModal('warehouse'); });
     els.shopBtn.addEventListener('click', function () { openModal('shop'); });
+    els.sceneBtn.addEventListener('click', function () { openModal('scene'); });
+    els.skinBtn.addEventListener('click', function () { openModal('skin'); });
     els.helpBtn.addEventListener('click', function () { openModal('help'); });
     els.footerHelpBtn.addEventListener('click', function () { openModal('help'); });
     els.gearShopBtn.addEventListener('click', function () { openModal('shop'); });
@@ -2040,6 +2645,8 @@
   function init() {
     scene = new window.LakeScene(els.lake);
     scene.setGear(state.rodLvl, state.lineLvl, state.baitLvl);
+    scene.setScene(state.sceneId, true);
+    scene.setSkins(state.characterSkin, state.boatSkin);
     bindEvents();
     refreshUI();
     window.setTimeout(function () {
