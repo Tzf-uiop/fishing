@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a3b47">
-  <meta name="description" content="湖心垂钓：一款 2D 休闲钓鱼游戏。在湖心垂钓与星月秘境之间切换，抛竿、提竿、转盘搏鱼，用金币购买人物与小船皮肤，把渔获存入仓库出售，升级鱼竿、鱼线和鱼饵。">
+  <meta name="description" content="湖心垂钓：一款 2D 像素风休闲钓鱼游戏。在湖心垂钓、星月秘境与星渊神域之间切换，抛竿、提竿、转盘搏鱼，用金币购买人物与小船皮肤，参加幸运抽奖赢取高级皮肤，完成钓鱼与收集成就，体验剧情模式并获得限定鱼竿，探索两个隐藏彩蛋，收集鱼类图鉴，把渔获存入仓库出售，升级鱼竿、鱼线和鱼饵。">
   <title>湖心垂钓 · 2D 休闲钓鱼游戏</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -65,6 +65,20 @@
         <path d="M10 19v-4h4v4"/>
       </g>
     </symbol>
+    <symbol id="icon-gift" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3.5" y="9" width="17" height="11" rx="2"/>
+        <path d="M12 9v11M3.5 13h17"/>
+        <path d="M12 9c-2.4-5-7.5-5.7-7.5-2.2C4.5 8.4 7 9 12 9Zm0 0c2.4-5 7.5-5.7 7.5-2.2C19.5 8.4 17 9 12 9Z"/>
+      </g>
+    </symbol>
+    <symbol id="icon-trophy" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 4h8v4a4 4 0 0 1-8 0Z"/>
+        <path d="M8 5.5H4.5v1.3A3.2 3.2 0 0 0 7.7 10M16 5.5h3.5v1.3A3.2 3.2 0 0 1 16.3 10"/>
+        <path d="M12 12v4M8.5 20h7M10 16h4v4h-4Z"/>
+      </g>
+    </symbol>
     <symbol id="icon-help" viewBox="0 0 24 24">
       <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="8.5"/>
@@ -101,6 +115,20 @@
       <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
         <path d="M8 4h8l4 3-2.2 3.4-2-1.2V20H8.2V9.2l-2 1.2L4 7Z"/>
         <path d="M9.4 4a2.6 2.6 0 0 0 5.2 0"/>
+      </g>
+    </symbol>
+    <symbol id="icon-almanac" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 5.5c2.8-1.2 5.4-1.2 8 0v14c-2.6-1.2-5.2-1.2-8 0Z"/>
+        <path d="M20 5.5c-2.8-1.2-5.4-1.2-8 0v14c2.6-1.2 5.2-1.2 8 0Z"/>
+        <path d="M6.5 9.2c1.2-.3 2.4-.3 3.6 0M6.5 12.2c1.2-.3 2.4-.3 3.6 0M14 9.2c1.2-.3 2.4-.3 3.6 0"/>
+      </g>
+    </symbol>
+    <symbol id="icon-story" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 4.6h11a2 2 0 0 1 2 2V20l-3.8-2.2L10 20l-3.8-2.2V6.6a2 2 0 0 1 2-2Z"/>
+        <path d="M8.2 8.6h6.6M8.2 12h4.4"/>
+        <path d="m18.6 3.4.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z"/>
       </g>
     </symbol>
     <symbol id="icon-lock" viewBox="0 0 24 24">
@@ -152,6 +180,14 @@
           <svg class="icon"><use href="#icon-shop"></use></svg>
           <span>商店</span>
         </button>
+        <button class="nav-btn is-lottery" id="lotteryBtn" type="button" title="打开幸运抽奖" aria-label="打开幸运抽奖">
+          <svg class="icon"><use href="#icon-gift"></use></svg>
+          <span>抽奖</span>
+        </button>
+        <button class="nav-btn" id="almanacBtn" type="button" title="查看鱼类图鉴" aria-label="查看鱼类图鉴">
+          <svg class="icon"><use href="#icon-almanac"></use></svg>
+          <span>图鉴</span>
+        </button>
         <button class="nav-btn" id="sceneBtn" type="button" title="切换垂钓场景" aria-label="切换垂钓场景">
           <svg class="icon"><use href="#icon-scene"></use></svg>
           <span>场景</span>
@@ -159,6 +195,11 @@
         <button class="nav-btn" id="skinBtn" type="button" title="更换人物与船皮肤" aria-label="更换人物与船皮肤">
           <svg class="icon"><use href="#icon-skin"></use></svg>
           <span>皮肤</span>
+        </button>
+        <button class="nav-btn is-achievement" id="achievementBtn" type="button" title="查看成就" aria-label="查看成就">
+          <svg class="icon"><use href="#icon-trophy"></use></svg>
+          <span>成就</span>
+          <i class="notify-dot" id="achievementDot" hidden></i>
         </button>
         <button class="nav-btn" id="helpBtn" type="button" title="查看玩法说明" aria-label="查看玩法说明">
           <svg class="icon"><use href="#icon-help"></use></svg>
@@ -179,6 +220,11 @@
             <span id="statusBanner" role="status" aria-live="polite">点击「抛竿」，把鱼钩甩进湖里。</span>
           </div>
           <div class="stage-meta">
+            <button class="meta-chip story-chip" id="storyBtn" type="button" title="进入剧情模式" aria-label="进入剧情模式">
+              <svg class="icon"><use href="#icon-story"></use></svg>
+              <span>剧情</span>
+              <i class="notify-dot" id="storyDot" hidden></i>
+            </button>
             <span class="meta-chip"><i class="meta-sun" id="sceneIcon" aria-hidden="true"></i><span id="sceneNameChip">湖心垂钓</span></span>
             <span class="meta-chip" id="pondCountChip">湖中鱼群 10 尾</span>
           </div>
@@ -227,6 +273,14 @@
             <h2>鱼情雷达</h2>
             <span class="panel-chip">实时概率</span>
           </div>
+          <div class="pond-control">
+            <div class="pond-control-head">
+              <label for="fishCountRange">湖中鱼群数量</label>
+              <output id="fishCountValue" for="fishCountRange">10 尾</output>
+            </div>
+            <input id="fishCountRange" type="range" min="10" max="20" step="1" value="10" aria-label="湖中鱼群数量，10 到 20 尾">
+            <div class="pond-control-scale" aria-hidden="true"><span>10</span><span>20</span></div>
+          </div>
           <div class="prob-bar" id="probBar" role="img" aria-label="转盘概率分布">
             <span class="prob-seg seg-green" id="probGreen"><i>绿</i><b>30%</b></span>
             <span class="prob-seg seg-yellow" id="probYellow"><i>黄</i><b>20%</b></span>
@@ -243,6 +297,7 @@
             <span><i class="dot yellow"></i>黄看大小</span>
             <span><i class="dot red"></i>红挣脱 / 断线</span>
           </p>
+          <p class="radar-hint" id="radarHint">概率按当前鱼群平均；稀有度会调整绿 / 黄 / 红扇区，鱼重影响黄区成功率与断线率。</p>
         </section>
 
         <section class="panel gear-panel">
@@ -379,6 +434,74 @@
         </button>
       </header>
       <div class="modal-body" id="skinBody"></div>
+    </section>
+  </div>
+
+  <!-- 鱼类图鉴 -->
+  <div class="modal-layer" id="modalAlmanac" hidden>
+    <div class="modal-scrim" data-close-modal></div>
+    <section class="modal-card modal-xwide" role="dialog" aria-modal="true" aria-labelledby="almanacTitle" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <span class="modal-eyebrow">湖中住民</span>
+          <h2 id="almanacTitle">鱼类图鉴</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭鱼类图鉴">
+          <svg class="icon"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="almanacBody"></div>
+    </section>
+  </div>
+
+  <!-- 幸运抽奖 -->
+  <div class="modal-layer" id="modalLottery" hidden>
+    <div class="modal-scrim" data-close-modal></div>
+    <section class="modal-card modal-xwide" role="dialog" aria-modal="true" aria-labelledby="lotteryTitle" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <span class="modal-eyebrow">星海秘藏</span>
+          <h2 id="lotteryTitle">幸运抽奖</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭幸运抽奖">
+          <svg class="icon"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="lotteryBody"></div>
+    </section>
+  </div>
+
+  <!-- 成就 -->
+  <div class="modal-layer" id="modalAchievements" hidden>
+    <div class="modal-scrim" data-close-modal></div>
+    <section class="modal-card modal-xwide" role="dialog" aria-modal="true" aria-labelledby="achievementsTitle" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <span class="modal-eyebrow">湖畔荣誉</span>
+          <h2 id="achievementsTitle">成就</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭成就">
+          <svg class="icon"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="achievementsBody"></div>
+    </section>
+  </div>
+
+  <!-- 剧情模式 -->
+  <div class="modal-layer" id="modalStory" hidden>
+    <div class="modal-scrim" data-close-modal></div>
+    <section class="modal-card modal-xwide modal-story" role="dialog" aria-modal="true" aria-labelledby="storyTitle" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <span class="modal-eyebrow">剧情模式</span>
+          <h2 id="storyTitle">湖心旧事</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭剧情模式">
+          <svg class="icon"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="storyBody"></div>
     </section>
   </div>
 

@@ -61,6 +61,20 @@
     ctx.restore();
   }
 
+  function makePixelSpriteCanvas(rects, width, height) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    rects.forEach(function (rect) {
+      ctx.globalAlpha = rect.opacity == null ? 1 : rect.opacity;
+      ctx.fillStyle = rect.color;
+      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    });
+    ctx.globalAlpha = 1;
+    return canvas;
+  }
+
   function quadPoint(p0, cp, p1, t) {
     const inv = 1 - t;
     return {
@@ -153,6 +167,48 @@
       lotus: '#e8d9ff',
       rippleRGB: '200, 230, 255',
       boatReflection: 'rgba(1, 14, 28, 0.32)'
+    },
+    abyss: {
+      sky: ['#050817', '#0b1f3a', '#24215f', '#593577'],
+      sunColor: '#f1e8ff',
+      sunGlow: ['rgba(190, 160, 255, 0.85)', 'rgba(110, 180, 255, 0.24)', 'rgba(110, 180, 255, 0)'],
+      cloudColor: '#7d79b9',
+      cloudOpacity: 0.32,
+      showBirds: false,
+      birdColor: 'rgba(190, 210, 255, 0.25)',
+      mountainFar: ['rgba(19, 27, 64, 0.95)', 'rgba(48, 47, 104, 0.75)'],
+      snow: 'rgba(205, 213, 255, 0.72)',
+      mountainNear: ['#151c40', '#0c102b'],
+      shoreTreeA: 'rgba(6, 22, 34, 0.96)',
+      shoreTreeB: 'rgba(5, 18, 28, 0.97)',
+      shoreGround: '#0a1d2d',
+      houseWall: '#67708e',
+      houseRoof: '#4b2d54',
+      houseDoor: '#1f1a2d',
+      houseWindow: '#ffe6a8',
+      houseWindowStroke: 'rgba(255, 230, 168, 0.85)',
+      houseWindowGlow: 'rgba(255, 214, 130, 0.95)',
+      water: ['#164371', '#0d2a5a', '#07183d', '#020b22'],
+      rayStart: 'rgba(180, 160, 255, 0.13)',
+      rayEnd: 'rgba(180, 160, 255, 0)',
+      bed: ['rgba(8, 25, 65, 0.1)', 'rgba(6, 15, 45, 0.85)', 'rgba(1, 4, 18, 1)'],
+      stoneA: 'rgba(9, 25, 58, 0.92)',
+      stoneB: 'rgba(15, 36, 76, 0.8)',
+      stoneHighlight: 'rgba(160, 140, 255, 0.26)',
+      plantStroke: 'rgba(54, 96, 160, 0.88)',
+      plantLeafA: 'rgba(60, 146, 170, 0.82)',
+      plantLeafB: 'rgba(48, 110, 165, 0.78)',
+      plantGlow: 'rgba(170, 130, 255, 0.58)',
+      bubbleFill: 'rgba(180, 210, 255, 0.42)',
+      bubbleStroke: 'rgba(205, 225, 255, 0.7)',
+      reflectionRGB: '170, 200, 255',
+      waveRGB: '200, 210, 255',
+      waveAlphaA: 0.18,
+      waveAlphaB: 0.08,
+      padFill: 'rgba(28, 82, 100, 0.92)',
+      lotus: '#e2d4ff',
+      rippleRGB: '200, 220, 255',
+      boatReflection: 'rgba(1, 10, 28, 0.35)'
     }
   };
 
@@ -169,6 +225,7 @@
       this.targetFish = null;
       this.nextFishId = 1;
       this.pond = [];
+      this.fishCount = clamp(Number(CFG.FISH_COUNT) || CFG.FISH_COUNT_MIN, CFG.FISH_COUNT_MIN, CFG.FISH_COUNT_MAX);
       this.rodLevel = 1;
       this.lineLevel = 1;
       this.baitLevel = 1;
@@ -181,6 +238,8 @@
       this.palette = SCENE_PALETTES.day;
       this.characterSkin = D.CHARACTER_SKINS[0];
       this.boatSkin = D.BOAT_SKINS[0];
+      this.limitedRod = false;
+      this.pixelSprites = {};
 
       this.stars = [];
       for (let i = 0; i < 68; i += 1) {
@@ -212,7 +271,7 @@
         });
       }
 
-      for (let i = 0; i < CFG.FISH_COUNT; i += 1) {
+      for (let i = 0; i < this.fishCount; i += 1) {
         this.spawnFish(false);
       }
 
@@ -243,23 +302,41 @@
     }
 
     setGear(rodLevel, lineLevel, baitLevel) {
-      this.rodLevel = clamp(Number(rodLevel) || 1, 1, 5);
-      this.lineLevel = clamp(Number(lineLevel) || 1, 1, 5);
-      this.baitLevel = clamp(Number(baitLevel) || 1, 1, 5);
+      this.rodLevel = clamp(Number(rodLevel) || 1, 1, D.CONFIG.LEVEL_COUNT);
+      this.lineLevel = clamp(Number(lineLevel) || 1, 1, D.CONFIG.LEVEL_COUNT);
+      this.baitLevel = clamp(Number(baitLevel) || 1, 1, D.CONFIG.LEVEL_COUNT);
+    }
+
+    setLimitedRod(active) {
+      this.limitedRod = active === true;
+    }
+
+    setFishCount(count) {
+      const next = clamp(Math.round(Number(count) || CFG.FISH_COUNT), CFG.FISH_COUNT_MIN, CFG.FISH_COUNT_MAX);
+      this.fishCount = next;
+      if (this.pond.length > next) {
+        for (let i = this.pond.length - 1; i >= 0 && this.pond.length > next; i -= 1) {
+          if (this.pond[i] !== this.targetFish) this.pond.splice(i, 1);
+        }
+      }
+      while (this.pond.length < next) {
+        this.spawnFish(Math.random() < 0.5 ? -1 : 1);
+      }
+      return next;
     }
 
     setScene(sceneId, rebuildPond) {
       const config = D.SCENE_BY_ID[sceneId] || D.SCENE_BY_ID.lake;
       this.sceneId = config.id;
       this.sceneConfig = config;
-      this.sceneTheme = config.theme === 'night' ? 'night' : 'day';
-      this.palette = SCENE_PALETTES[this.sceneTheme] || SCENE_PALETTES.day;
+      this.sceneTheme = config.theme === 'day' ? 'day' : 'night';
+      this.palette = SCENE_PALETTES[config.theme] || SCENE_PALETTES[this.sceneTheme] || SCENE_PALETTES.day;
       if (rebuildPond) {
         this.targetFish = null;
         this.pond = [];
         this.ripples = [];
         this.sparkles = [];
-        for (let i = 0; i < CFG.FISH_COUNT; i += 1) {
+        for (let i = 0; i < this.fishCount; i += 1) {
           this.spawnFish(false);
         }
       }
@@ -268,6 +345,11 @@
     setSkins(characterSkinId, boatSkinId) {
       this.characterSkin = D.CHARACTER_SKIN_BY_ID[characterSkinId] || D.CHARACTER_SKINS[0];
       this.boatSkin = D.BOAT_SKIN_BY_ID[boatSkinId] || D.BOAT_SKINS[0];
+    }
+
+    isMinecraftCombo() {
+      return !!(this.characterSkin && this.boatSkin
+        && this.characterSkin.id === 'steve' && this.boatSkin.id === 'oakboat');
     }
 
     setMode(mode) {
@@ -472,7 +554,9 @@
       });
       const L = this.getLayout();
       this.addSparkles(L.castX / L.W, L.hookY / L.H, fish.species.glow || '#ffe9a1');
-      this.spawnFish(Math.random() < 0.5 ? -1 : 1);
+      while (this.pond.length < this.fishCount) {
+        this.spawnFish(Math.random() < 0.5 ? -1 : 1);
+      }
       return fish;
     }
 
@@ -566,9 +650,9 @@
       this.drawFireflies(ctx, L);
       this.drawRipples(ctx, L);
       this.drawBoat(ctx, L);
-      this.drawCharacterBase(ctx, L);
+      this.drawCharacterPixelBase(ctx, L);
       this.drawRod(ctx, L, rod);
-      this.drawCharacterArm(ctx, L, rod);
+      this.drawCharacterPixelArm(ctx, L);
       this.drawFishing(ctx, L, rod);
     }
 
@@ -1374,6 +1458,12 @@
       const P = this.palette;
       ctx.save();
 
+      if (style === 'oakboat') {
+        this.drawMinecraftBoat(ctx, L, s, C);
+        ctx.restore();
+        return;
+      }
+
       // 倒影
       ctx.fillStyle = P.boatReflection;
       ctx.beginPath();
@@ -1411,7 +1501,18 @@
       ctx.lineWidth = Math.max(1.4, 2 * s);
       ctx.stroke();
 
-      if (style === 'crimson') {
+      if (style === 'dragon') {
+        ctx.save();
+        ctx.shadowColor = hexToRgba(C.gem, 0.9);
+        ctx.shadowBlur = 8 * s;
+        ctx.strokeStyle = hexToRgba(C.accent, 0.92);
+        ctx.lineWidth = Math.max(1.2, 2.1 * s);
+        ctx.beginPath();
+        ctx.moveTo(-80 * s, 1 * s);
+        ctx.quadraticCurveTo(10 * s, 12 * s, 95 * s, -4 * s);
+        ctx.stroke();
+        ctx.restore();
+      } else if (style === 'crimson') {
         ctx.strokeStyle = hexToRgba(C.accent, 0.9);
         ctx.lineWidth = Math.max(1.2, 2 * s);
         ctx.beginPath();
@@ -1469,7 +1570,7 @@
       ctx.stroke();
 
       // 船头的小木桶
-      if (style !== 'crimson' && style !== 'moon') {
+      if (style !== 'crimson' && style !== 'moon' && style !== 'dragon') {
         ctx.fillStyle = C.bucket;
         roundRectPath(ctx, 68 * s, -28 * s, 20 * s, 17 * s, 3.5 * s);
         ctx.fill();
@@ -1536,8 +1637,200 @@
         ctx.restore();
       }
 
+      if (style === 'dragon') {
+        ctx.save();
+        // 船身鳞片与金纹
+        ctx.strokeStyle = hexToRgba(C.scale, 0.64);
+        ctx.lineWidth = Math.max(0.8, 1.05 * s);
+        for (let row = 0; row < 3; row += 1) {
+          for (let i = 0; i < 10; i += 1) {
+            const scaleX = (-72 + i * 16 + (row % 2 ? 8 : 0)) * s;
+            const scaleY = (3 + row * 6) * s;
+            ctx.beginPath();
+            ctx.arc(scaleX, scaleY, 5.2 * s, Math.PI * 0.05, Math.PI * 0.95);
+            ctx.stroke();
+          }
+        }
+        ctx.strokeStyle = hexToRgba(C.accent, 0.68);
+        ctx.lineWidth = Math.max(0.8, 1.2 * s);
+        ctx.beginPath();
+        ctx.moveTo(-58 * s, 6 * s);
+        ctx.bezierCurveTo(-48 * s, 16 * s, -36 * s, 16 * s, -28 * s, 7 * s);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-14 * s, 4 * s);
+        ctx.bezierCurveTo(-4 * s, 14 * s, 8 * s, 14 * s, 16 * s, 5 * s);
+        ctx.stroke();
+
+        // 龙尾
+        ctx.fillStyle = C.scale;
+        ctx.strokeStyle = C.hullStroke;
+        ctx.lineWidth = Math.max(1, 1.4 * s);
+        ctx.beginPath();
+        ctx.moveTo(-86 * s, -2 * s);
+        ctx.bezierCurveTo(-98 * s, -16 * s, -108 * s, -12 * s, -112 * s, -24 * s);
+        ctx.bezierCurveTo(-99 * s, -18 * s, -91 * s, -17 * s, -83 * s, 5 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 龙首光晕与颈部
+        ctx.save();
+        const headGlow = ctx.createRadialGradient(110 * s, -40 * s, 2 * s, 110 * s, -40 * s, 42 * s);
+        headGlow.addColorStop(0, hexToRgba(C.gem, 0.25));
+        headGlow.addColorStop(1, hexToRgba(C.gem, 0));
+        ctx.fillStyle = headGlow;
+        ctx.beginPath();
+        ctx.arc(110 * s, -40 * s, 42 * s, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.moveTo(82 * s, -8 * s);
+        ctx.bezierCurveTo(95 * s, -20 * s, 99 * s, -32 * s, 108 * s, -41 * s);
+        ctx.lineTo(119 * s, -41 * s);
+        ctx.bezierCurveTo(112 * s, -27 * s, 108 * s, -15 * s, 101 * s, -4 * s);
+        ctx.closePath();
+        ctx.fillStyle = C.hullMid;
+        ctx.fill();
+        ctx.strokeStyle = C.hullStroke;
+        ctx.lineWidth = Math.max(1.2, 1.8 * s);
+        ctx.stroke();
+
+        // 龙首
+        ctx.beginPath();
+        ctx.moveTo(105 * s, -39 * s);
+        ctx.quadraticCurveTo(111 * s, -51 * s, 123 * s, -50 * s);
+        ctx.quadraticCurveTo(136 * s, -48 * s, 139 * s, -39 * s);
+        ctx.quadraticCurveTo(134 * s, -29 * s, 123 * s, -27 * s);
+        ctx.quadraticCurveTo(112 * s, -27 * s, 105 * s, -34 * s);
+        ctx.closePath();
+        ctx.fillStyle = C.rim;
+        ctx.fill();
+        ctx.strokeStyle = C.rimStroke;
+        ctx.lineWidth = Math.max(1.1, 1.7 * s);
+        ctx.stroke();
+
+        // 龙角、龙眼与龙须
+        ctx.strokeStyle = C.accent;
+        ctx.lineWidth = Math.max(1.5, 2.4 * s);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(116 * s, -50 * s);
+        ctx.quadraticCurveTo(107 * s, -64 * s, 98 * s, -62 * s);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(124 * s, -50 * s);
+        ctx.quadraticCurveTo(119 * s, -66 * s, 109 * s, -69 * s);
+        ctx.stroke();
+        ctx.fillStyle = C.gem;
+        ctx.beginPath();
+        ctx.arc(126 * s, -40 * s, 2.3 * s, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = '#062737';
+        ctx.beginPath();
+        ctx.arc(126.7 * s, -40 * s, 1 * s, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = C.accent;
+        ctx.lineWidth = Math.max(1, 1.3 * s);
+        ctx.beginPath();
+        ctx.moveTo(138 * s, -38 * s);
+        ctx.quadraticCurveTo(148 * s, -34 * s, 151 * s, -28 * s);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(137 * s, -35 * s);
+        ctx.quadraticCurveTo(145 * s, -30 * s, 148 * s, -22 * s);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = Math.max(0.8, 1.1 * s);
+        ctx.beginPath();
+        ctx.moveTo(132 * s, -35 * s);
+        ctx.lineTo(133 * s, -31 * s);
+        ctx.stroke();
+
+        // 龙珠
+        ctx.save();
+        ctx.shadowColor = C.lantern;
+        ctx.shadowBlur = 14 * s;
+        ctx.fillStyle = C.lantern;
+        ctx.beginPath();
+        ctx.arc(112 * s, -58 * s, 5.5 * s, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = C.lanternStroke;
+        ctx.lineWidth = Math.max(0.9, 1.3 * s);
+        ctx.beginPath();
+        ctx.arc(112 * s, -58 * s, 5.5 * s, 0, TAU);
+        ctx.stroke();
+        drawSparkle(ctx, 70 * s, -4 * s, 4 * s, C.detail);
+        drawSparkle(ctx, 18 * s, 8 * s, 3 * s, C.accent);
+        drawSparkle(ctx, -24 * s, 2 * s, 3.6 * s, C.detail);
+        ctx.restore();
+      }
+
       // 船头的小灯 / 灯笼
-      this.drawBoatLamp(ctx, s, C, style);
+      if (style !== 'dragon') this.drawBoatLamp(ctx, s, C, style);
+      ctx.restore();
+    }
+
+    drawMinecraftBoat(ctx, L, s, C) {
+      const P = this.palette;
+      const bx = L.boatX;
+      const by = L.surfaceY + L.bob;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.imageSmoothingEnabled = false;
+
+      // 方块倒影：和船身一样使用直角台阶。
+      ctx.fillStyle = P.boatReflection;
+      ctx.fillRect(-76 * s, 25 * s, 156 * s, 5 * s);
+      ctx.fillRect(-54 * s, 31 * s, 116 * s, 4 * s);
+      ctx.fillRect(-28 * s, 36 * s, 64 * s, 3 * s);
+
+      // 深色轮廓：阶梯式方块船身。
+      ctx.fillStyle = C.hullStroke;
+      ctx.fillRect(-92 * s, -14 * s, 188 * s, 27 * s);
+      ctx.fillRect(-82 * s, 12 * s, 170 * s, 9 * s);
+      ctx.fillRect(-68 * s, 20 * s, 142 * s, 6 * s);
+
+      // 橡木船板与船底。
+      ctx.fillStyle = C.hullTop;
+      ctx.fillRect(-88 * s, -8 * s, 182 * s, 15 * s);
+      ctx.fillStyle = C.hullMid;
+      ctx.fillRect(-86 * s, 6 * s, 178 * s, 8 * s);
+      ctx.fillStyle = C.hullBottom;
+      ctx.fillRect(-78 * s, 13 * s, 162 * s, 8 * s);
+
+      // 船舷与船舱。
+      ctx.fillStyle = C.rim;
+      ctx.fillRect(-94 * s, -16 * s, 190 * s, 7 * s);
+      ctx.fillStyle = C.inner;
+      ctx.fillRect(-68 * s, -12 * s, 146 * s, 5 * s);
+
+      // 横向木板接缝与错开的纵向木纹。
+      ctx.fillStyle = C.plank;
+      ctx.fillRect(-86 * s, 1 * s, 178 * s, 2 * s);
+      ctx.fillRect(-82 * s, 9 * s, 170 * s, 2 * s);
+      [-66, -34, 8, 46, 78].forEach(function (x, index) {
+        ctx.fillRect(x * s, (index % 2 === 0 ? -7 : 3) * s, 2 * s, index % 2 === 0 ? 14 * s : 11 * s);
+      });
+
+      // 木板亮边。
+      ctx.fillStyle = C.highlight;
+      ctx.fillRect(-90 * s, -9 * s, 54 * s, 2 * s);
+      ctx.fillRect(-84 * s, -3 * s, 160 * s, 2 * s);
+
+      // 船头、船尾各一块抬高的方块船舷。
+      ctx.fillStyle = C.hullStroke;
+      ctx.fillRect(-94 * s, -23 * s, 22 * s, 7 * s);
+      ctx.fillRect(76 * s, -23 * s, 22 * s, 7 * s);
+      ctx.fillStyle = C.hullTop;
+      ctx.fillRect(-91 * s, -21 * s, 16 * s, 5 * s);
+      ctx.fillRect(79 * s, -21 * s, 16 * s, 5 * s);
+      ctx.fillStyle = C.highlight;
+      ctx.fillRect(-91 * s, -21 * s, 14 * s, 2 * s);
+      ctx.fillRect(79 * s, -21 * s, 14 * s, 2 * s);
+
       ctx.restore();
     }
 
@@ -1661,6 +1954,75 @@
       ctx.restore();
     }
 
+    getPixelSprite(skin) {
+      const key = skin.id || skin.style;
+      if (!this.pixelSprites[key]) {
+        const sprite = D.helpers.characterPixelSprite(skin);
+        this.pixelSprites[key] = {
+          width: sprite.width,
+          height: sprite.height,
+          body: makePixelSpriteCanvas(sprite.body, sprite.width, sprite.height),
+          arm: makePixelSpriteCanvas(sprite.arm, sprite.width, sprite.height)
+        };
+      }
+      return this.pixelSprites[key];
+    }
+
+    drawPixelSpark(ctx, originX, originY, cell, gx, gy, color, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.fillRect(originX + gx * cell, originY + (gy - 1) * cell, cell, cell * 3);
+      ctx.fillRect(originX + (gx - 1) * cell, originY + gy * cell, cell * 3, cell);
+      ctx.restore();
+    }
+
+    drawCharacterPixelBase(ctx, L) {
+      const s = L.s;
+      const cell = 2.8 * s;
+      const character = this.characterSkin || D.CHARACTER_SKINS[0];
+      const C = character.colors;
+      const sprite = this.getPixelSprite(character);
+      const originX = L.charX - 8 * cell;
+      const originY = L.deckY - sprite.height * cell;
+      const glow = character.glow;
+      ctx.save();
+      if (glow) {
+        const aura = ctx.createRadialGradient(L.charX, L.deckY - 57 * s, 4 * s, L.charX, L.deckY - 57 * s, 58 * s);
+        aura.addColorStop(0, hexToRgba(glow, 0.25));
+        aura.addColorStop(1, hexToRgba(glow, 0));
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(L.charX, L.deckY - 57 * s, 58 * s, 0, TAU);
+        ctx.fill();
+      }
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(sprite.body, 0, 0, sprite.width, sprite.height, originX, originY, sprite.width * cell, sprite.height * cell);
+      if (character.style === 'dragon') {
+        const t = this.clock;
+        this.drawPixelSpark(ctx, originX, originY, cell, 17.2, 9 + Math.sin(t * 1.8) * 0.6, C.gem, 0.85);
+        this.drawPixelSpark(ctx, originX, originY, cell, 1.2, 7 + Math.sin(t * 2.2 + 1) * 0.5, C.crown, 0.7);
+      } else if (character.style === 'crescent') {
+        const t = this.clock;
+        this.drawPixelSpark(ctx, originX, originY, cell, 16.6, 4 + Math.sin(t * 2) * 0.5, C.star, 0.85);
+        this.drawPixelSpark(ctx, originX, originY, cell, 1.6, 10 + Math.sin(t * 1.6 + 2) * 0.6, C.star, 0.7);
+      }
+      ctx.restore();
+    }
+
+    drawCharacterPixelArm(ctx, L) {
+      const s = L.s;
+      const cell = 2.8 * s;
+      const character = this.characterSkin || D.CHARACTER_SKINS[0];
+      const sprite = this.getPixelSprite(character);
+      const originX = L.charX - 8 * cell;
+      const originY = L.deckY - sprite.height * cell;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(sprite.arm, 0, 0, sprite.width, sprite.height, originX, originY, sprite.width * cell, sprite.height * cell);
+      ctx.restore();
+    }
+
     drawCharacterBase(ctx, L) {
       const s = L.s;
       const cx = L.charX;
@@ -1681,6 +2043,26 @@
         ctx.beginPath();
         ctx.arc(0, -56 * s, 58 * s, 0, TAU);
         ctx.fill();
+      }
+
+      if (style === 'dragon') {
+        const wave = Math.sin(this.clock * 2.4);
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = hexToRgba(C.ribbon, 0.9);
+        ctx.lineWidth = Math.max(2.2, 3.8 * s);
+        ctx.shadowColor = C.gem;
+        ctx.shadowBlur = 8 * s;
+        ctx.beginPath();
+        ctx.moveTo(-10 * s, -52 * s);
+        ctx.bezierCurveTo(-28 * s, -48 * s + wave * 2.4 * s, -34 * s, -28 * s, -25 * s, -10 * s + wave * 2 * s);
+        ctx.stroke();
+        ctx.strokeStyle = hexToRgba(C.gem, 0.78);
+        ctx.beginPath();
+        ctx.moveTo(10 * s, -52 * s);
+        ctx.bezierCurveTo(28 * s, -48 * s - wave * 2.4 * s, 34 * s, -28 * s, 25 * s, -10 * s - wave * 2 * s);
+        ctx.stroke();
+        ctx.restore();
       }
 
       // 腿和鞋
@@ -1742,6 +2124,39 @@
       ctx.quadraticCurveTo(-11 * s, -50 * s, -2 * s, -54 * s);
       ctx.closePath();
       ctx.fill();
+
+      if (style === 'dragon') {
+        ctx.save();
+        ctx.fillStyle = C.scale;
+        ctx.strokeStyle = C.crownStroke;
+        ctx.lineWidth = Math.max(0.8, 1.1 * s);
+        ctx.beginPath();
+        ctx.ellipse(-13 * s, -52 * s, 6.5 * s, 4.2 * s, -0.45, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(13 * s, -52 * s, 6.5 * s, 4.2 * s, 0.45, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = hexToRgba(C.gem, 0.45);
+        ctx.lineWidth = Math.max(0.7, 0.95 * s);
+        for (let row = 0; row < 4; row += 1) {
+          for (let col = -2; col <= 2; col += 1) {
+            const px = col * 5.2 * s + (row % 2 ? 2.6 * s : 0);
+            const py = (-40 + row * 4) * s;
+            ctx.beginPath();
+            ctx.arc(px, py, 2.8 * s, Math.PI * 0.08, Math.PI * 0.92);
+            ctx.stroke();
+          }
+        }
+        ctx.shadowColor = C.gem;
+        ctx.shadowBlur = 8 * s;
+        ctx.fillStyle = C.gem;
+        ctx.beginPath();
+        ctx.arc(0, -43 * s, 3.2 * s, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // 脖子与头
       ctx.fillStyle = C.skinShade;
@@ -1906,19 +2321,90 @@
         drawSparkle(ctx, -12 * s, -79 * s, 3 * s, C.star);
         drawSparkle(ctx, 14 * s, -87 * s, 2.2 * s, C.star);
         drawSparkle(ctx, 7 * s, -97 * s, 2.6 * s, C.star);
+      } else if (style === 'dragon') {
+        const sway = Math.sin(this.clock * 2.1) * 1.6 * s;
+        ctx.save();
+        ctx.strokeStyle = C.crown;
+        ctx.lineWidth = Math.max(2.2, 3.4 * s);
+        ctx.lineCap = 'round';
+        ctx.shadowColor = C.gem;
+        ctx.shadowBlur = 8 * s;
+        ctx.beginPath();
+        ctx.moveTo(-4 * s, -81 * s);
+        ctx.quadraticCurveTo(-13 * s, -93 * s + sway, -10 * s, -103 * s);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(9 * s, -81 * s);
+        ctx.quadraticCurveTo(18 * s, -93 * s - sway, 15 * s, -103 * s);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = C.crown;
+        ctx.strokeStyle = C.crownStroke;
+        ctx.lineWidth = Math.max(1, 1.4 * s);
+        ctx.beginPath();
+        ctx.moveTo(-11 * s, -76 * s);
+        ctx.lineTo(-13 * s, -87 * s);
+        ctx.lineTo(-6 * s, -82 * s);
+        ctx.lineTo(1 * s, -91 * s);
+        ctx.lineTo(8 * s, -82 * s);
+        ctx.lineTo(15 * s, -87 * s);
+        ctx.lineTo(12 * s, -76 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = C.gem;
+        ctx.beginPath();
+        ctx.arc(1 * s, -80 * s, 2.4 * s, 0, TAU);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(-11 * s, -64 * s, 1.6 * s, 0, TAU);
+        ctx.arc(15 * s, -64 * s, 1.6 * s, 0, TAU);
+        ctx.fill();
+        drawSparkle(ctx, -22 * s, -74 * s, 3.2 * s, C.gem);
+        drawSparkle(ctx, 22 * s, -84 * s, 2.6 * s, C.hat);
+        drawSparkle(ctx, 12 * s, -105 * s, 2.2 * s, C.ribbon);
+        ctx.save();
+        ctx.shadowColor = C.gem;
+        ctx.shadowBlur = 12 * s;
+        ctx.fillStyle = C.gem;
+        ctx.beginPath();
+        ctx.arc(24 * s, -58 * s, 3.5 * s, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = C.crown;
+        ctx.lineWidth = Math.max(0.9, 1.3 * s);
+        ctx.beginPath();
+        ctx.arc(24 * s, -58 * s, 6.5 * s, 0, TAU);
+        ctx.stroke();
       }
       ctx.restore();
     }
 
     drawRod(ctx, L, rod) {
+      if (this.isMinecraftCombo()) {
+        this.drawMinecraftRod(ctx, L, rod);
+        return;
+      }
       const s = L.s;
-      const rodDef = D.RODS[this.rodLevel - 1] || D.RODS[0];
+      const rodDef = this.limitedRod ? D.LIMITED_ROD : (D.RODS[this.rodLevel - 1] || D.RODS[0]);
       const base = rod.base;
       const tip = rod.tip;
       const control = rod.control;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
+      if (this.limitedRod) {
+        ctx.save();
+        ctx.shadowColor = rodDef.glow || rodDef.accent;
+        ctx.shadowBlur = 10 * s;
+        ctx.strokeStyle = hexToRgba(rodDef.accent, 0.5);
+        ctx.lineWidth = Math.max(4.5, 8 * s);
+        ctx.beginPath();
+        ctx.moveTo(base.x, base.y);
+        ctx.quadraticCurveTo(control.x, control.y, tip.x, tip.y);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.strokeStyle = 'rgba(30, 22, 14, 0.2)';
       ctx.lineWidth = Math.max(3, 5.8 * s);
       ctx.beginPath();
@@ -1940,6 +2426,20 @@
       ctx.quadraticCurveTo(control.x, control.y - 1.5 * s, highlightB.x, highlightB.y);
       ctx.stroke();
 
+      if (this.limitedRod) {
+        [0.46, 0.72].forEach(function (t) {
+          const point = quadPoint(base, control, tip, t);
+          ctx.save();
+          ctx.translate(point.x, point.y);
+          ctx.shadowColor = rodDef.glow || rodDef.accent;
+          ctx.shadowBlur = 8 * s;
+          ctx.fillStyle = rodDef.glow || rodDef.accent;
+          ctx.fillRect(-0.8 * s, -2.4 * s, 1.6 * s, 4.8 * s);
+          ctx.fillRect(-2.4 * s, -0.8 * s, 4.8 * s, 1.6 * s);
+          ctx.restore();
+        });
+      }
+
       // 导环
       const ringTs = [0.38, 0.62, 0.84];
       ctx.strokeStyle = hexToRgba(rodDef.accent, 0.8);
@@ -1953,7 +2453,7 @@
 
       // 卷线轮
       const reelCenter = quadPoint(base, control, tip, 0.16);
-      ctx.fillStyle = '#4c3b2e';
+      ctx.fillStyle = rodDef.reel || '#4c3b2e';
       ctx.beginPath();
       ctx.arc(reelCenter.x, reelCenter.y + 5 * s, 5.8 * s, 0, TAU);
       ctx.fill();
@@ -1961,6 +2461,49 @@
       ctx.beginPath();
       ctx.arc(reelCenter.x, reelCenter.y + 5 * s, 2.2 * s, 0, TAU);
       ctx.fill();
+      ctx.restore();
+    }
+
+    drawMinecraftRod(ctx, L, rod) {
+      const s = L.s;
+      const base = rod.base;
+      const control = rod.control;
+      const tip = rod.tip;
+      const steps = 15;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+
+      // 深色像素描边。
+      for (let i = 0; i <= steps; i += 1) {
+        const t = i / steps;
+        const point = quadPoint(base, control, tip, t);
+        const size = Math.max(2.4, (6.7 - t * 2.6) * s);
+        ctx.fillStyle = '#3b2a1a';
+        ctx.fillRect(point.x - size / 2 - 0.8 * s, point.y - size / 2 - 0.8 * s, size + 1.6 * s, size + 1.6 * s);
+      }
+
+      // 橡木钓竿的像素段。
+      for (let i = 0; i <= steps; i += 1) {
+        const t = i / steps;
+        const point = quadPoint(base, control, tip, t);
+        const size = Math.max(1.8, (4.9 - t * 1.9) * s);
+        ctx.fillStyle = i % 3 === 0 ? '#875a32' : (i % 3 === 1 ? '#a17040' : '#79502d');
+        ctx.fillRect(point.x - size / 2, point.y - size / 2, size, size);
+      }
+
+      // 灰黑色的方块卷线轮。
+      const reel = quadPoint(base, control, tip, 0.14);
+      ctx.fillStyle = '#2f2f2f';
+      ctx.fillRect(reel.x + 1.5 * s, reel.y + 5.5 * s, 10 * s, 9 * s);
+      ctx.fillStyle = '#666666';
+      ctx.fillRect(reel.x + 2.4 * s, reel.y + 6.3 * s, 8.2 * s, 7.4 * s);
+      ctx.fillStyle = '#c4c4c4';
+      ctx.fillRect(reel.x + 3.3 * s, reel.y + 7.2 * s, 2.1 * s, 2.1 * s);
+      ctx.fillRect(reel.x + 7.2 * s, reel.y + 10.1 * s, 2.1 * s, 2.1 * s);
+
+      // 竿尖的浅色小方块。
+      ctx.fillStyle = '#d6ac72';
+      ctx.fillRect(tip.x - 2 * s, tip.y - 2 * s, 4 * s, 4 * s);
       ctx.restore();
     }
 

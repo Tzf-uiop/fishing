@@ -11,12 +11,27 @@
   const LINES = D.LINES;
   const BAITS = D.BAITS;
   const RARITY = D.RARITY;
+  const RARITY_ORDER = ['common', 'uncommon', 'rare', 'legendary', 'mystery'];
   const SCENES = D.SCENES;
   const SCENE_BY_ID = D.SCENE_BY_ID;
   const CHARACTER_SKINS = D.CHARACTER_SKINS;
   const CHARACTER_SKIN_BY_ID = D.CHARACTER_SKIN_BY_ID;
   const BOAT_SKINS = D.BOAT_SKINS;
   const BOAT_SKIN_BY_ID = D.BOAT_SKIN_BY_ID;
+  const LOTTERY_PRIZES = D.LOTTERY_PRIZES;
+  const ACHIEVEMENT_CATEGORIES = D.ACHIEVEMENT_CATEGORIES;
+  const ACHIEVEMENTS = D.ACHIEVEMENTS;
+  const STORY_CHAPTERS = D.STORY_CHAPTERS;
+  const STORY_NPC = D.STORY_NPC;
+  const LIMITED_ROD = D.LIMITED_ROD;
+  const STORY_ROD_UNLOCK_INDEX = STORY_CHAPTERS.findIndex(function (chapter) {
+    return chapter.reward === 'limitedRod';
+  });
+  const STORY_ROD_UNLOCK_COUNT = STORY_ROD_UNLOCK_INDEX >= 0 ? STORY_ROD_UNLOCK_INDEX + 1 : 0;
+  const ACHIEVEMENT_BY_ID = {};
+  ACHIEVEMENTS.forEach(function (achievement) {
+    ACHIEVEMENT_BY_ID[achievement.id] = achievement;
+  });
   const CFG = D.CONFIG;
   const T = CFG.TIMING;
   const TAU = Math.PI * 2;
@@ -33,8 +48,14 @@
     checkinDot: $('checkinDot'),
     warehouseBtn: $('warehouseBtn'),
     shopBtn: $('shopBtn'),
+    lotteryBtn: $('lotteryBtn'),
+    almanacBtn: $('almanacBtn'),
     sceneBtn: $('sceneBtn'),
     skinBtn: $('skinBtn'),
+    achievementBtn: $('achievementBtn'),
+    achievementDot: $('achievementDot'),
+    storyBtn: $('storyBtn'),
+    storyDot: $('storyDot'),
     helpBtn: $('helpBtn'),
     soundBtn: $('soundBtn'),
     soundOnIcon: $('soundOnIcon'),
@@ -44,6 +65,8 @@
     bitePrompt: $('bitePrompt'),
     biteBar: $('biteBar'),
     pondCountChip: $('pondCountChip'),
+    fishCountRange: $('fishCountRange'),
+    fishCountValue: $('fishCountValue'),
     sceneNameChip: $('sceneNameChip'),
     sceneIcon: $('sceneIcon'),
     statusBanner: $('statusBanner'),
@@ -56,6 +79,7 @@
     statGreen: $('statGreen'),
     statYellow: $('statYellow'),
     statSnap: $('statSnap'),
+    radarHint: $('radarHint'),
     rodPillName: $('rodPillName'),
     rodPillLv: $('rodPillLv'),
     linePillName: $('linePillName'),
@@ -83,15 +107,23 @@
     modalCheckin: $('modalCheckin'),
     modalWarehouse: $('modalWarehouse'),
     modalShop: $('modalShop'),
+    modalLottery: $('modalLottery'),
+    modalAlmanac: $('modalAlmanac'),
     modalScene: $('modalScene'),
     modalSkin: $('modalSkin'),
+    modalAchievements: $('modalAchievements'),
+    modalStory: $('modalStory'),
     modalHelp: $('modalHelp'),
     modalFight: $('modalFight'),
     checkinBody: $('checkinBody'),
     warehouseBody: $('warehouseBody'),
     shopBody: $('shopBody'),
+    lotteryBody: $('lotteryBody'),
+    almanacBody: $('almanacBody'),
     sceneBody: $('sceneBody'),
     skinBody: $('skinBody'),
+    achievementsBody: $('achievementsBody'),
+    storyBody: $('storyBody'),
     helpBody: $('helpBody'),
     fightFish: $('fightFish'),
     fightInfo: $('fightInfo'),
@@ -170,12 +202,13 @@
 
   function makeDefaultState() {
     return {
-      version: 3,
+      version: 10,
       coins: 0,
       baitCount: 30,
       baitLvl: 1,
       rodLvl: 1,
       lineLvl: 1,
+      fishCount: CFG.FISH_COUNT,
       warehouse: [],
       lastCheckinDate: null,
       streak: 0,
@@ -191,6 +224,14 @@
       ownedCharacterSkins: ['straw'],
       ownedBoatSkins: ['wood'],
       hiddenSkinsUnlocked: false,
+      minecraftSkinsUnlocked: false,
+      lotteryClaimed: [],
+      lotteryLast: null,
+      achievementsUnlocked: [],
+      achievementsSeen: [],
+      storyProgress: 0,
+      limitedRodUnlocked: false,
+      caughtCounts: {},
       history: []
     };
   }
@@ -258,9 +299,10 @@
     const fresh = makeDefaultState();
     fresh.coins = safeInt(data.coins, 0, 0, 1000000000);
     fresh.baitCount = safeInt(data.baitCount, 30, 0, 999999);
-    fresh.baitLvl = safeInt(data.baitLvl, 1, 1, 5);
-    fresh.rodLvl = safeInt(data.rodLvl, 1, 1, 5);
-    fresh.lineLvl = safeInt(data.lineLvl, 1, 1, 5);
+    fresh.baitLvl = safeInt(data.baitLvl, 1, 1, CFG.LEVEL_COUNT);
+    fresh.rodLvl = safeInt(data.rodLvl, 1, 1, CFG.LEVEL_COUNT);
+    fresh.lineLvl = safeInt(data.lineLvl, 1, 1, CFG.LEVEL_COUNT);
+    fresh.fishCount = safeInt(data.fishCount, CFG.FISH_COUNT, CFG.FISH_COUNT_MIN, CFG.FISH_COUNT_MAX);
     fresh.lastCheckinDate = dateDayNumber(data.lastCheckinDate) !== null ? data.lastCheckinDate : null;
     fresh.streak = safeInt(data.streak, 0, 0, 100000);
     fresh.totalCasts = safeInt(data.totalCasts, 0, 0, 100000000);
@@ -276,6 +318,7 @@
     fresh.unlockedScenes = unlockedScenes;
     fresh.sceneId = SCENE_BY_ID[data.sceneId] && unlockedScenes.indexOf(data.sceneId) !== -1 ? data.sceneId : 'lake';
     fresh.hiddenSkinsUnlocked = data.hiddenSkinsUnlocked === true;
+    fresh.minecraftSkinsUnlocked = data.minecraftSkinsUnlocked === true;
 
     const ownedCharacterSkins = ['straw'];
     if (Array.isArray(data.ownedCharacterSkins)) {
@@ -309,16 +352,64 @@
     fresh.ownedCharacterSkins = ownedCharacterSkins;
     fresh.ownedBoatSkins = ownedBoatSkins;
 
+    const lotteryClaimed = [];
+    if (Array.isArray(data.lotteryClaimed)) {
+      data.lotteryClaimed.forEach(function (prizeId) {
+        const known = LOTTERY_PRIZES.some(function (prize) {
+          return prize.id === prizeId;
+        });
+        if (known && lotteryClaimed.indexOf(prizeId) === -1) lotteryClaimed.push(prizeId);
+      });
+    }
+    LOTTERY_PRIZES.forEach(function (prize) {
+      if (prize.type !== 'skin') return;
+      const ownedList = prize.skinKind === 'character' ? ownedCharacterSkins : ownedBoatSkins;
+      const claimed = lotteryClaimed.indexOf(prize.id) !== -1;
+      if (ownedList.indexOf(prize.skinId) !== -1 && !claimed) lotteryClaimed.push(prize.id);
+      if (claimed && ownedList.indexOf(prize.skinId) === -1) ownedList.push(prize.skinId);
+    });
+    fresh.lotteryClaimed = lotteryClaimed;
+    fresh.lotteryLast = lotteryClaimed.indexOf(data.lotteryLast) !== -1
+      ? data.lotteryLast
+      : (lotteryClaimed.length ? lotteryClaimed[lotteryClaimed.length - 1] : null);
+
+    const achievementsUnlocked = [];
+    if (Array.isArray(data.achievementsUnlocked)) {
+      data.achievementsUnlocked.forEach(function (achievementId) {
+        if (ACHIEVEMENT_BY_ID[achievementId] && achievementsUnlocked.indexOf(achievementId) === -1) {
+          achievementsUnlocked.push(achievementId);
+        }
+      });
+    }
+    const achievementsSeen = [];
+    if (Array.isArray(data.achievementsSeen)) {
+      data.achievementsSeen.forEach(function (achievementId) {
+        if (ACHIEVEMENT_BY_ID[achievementId] && achievementsSeen.indexOf(achievementId) === -1) {
+          achievementsSeen.push(achievementId);
+        }
+      });
+    }
+    fresh.achievementsUnlocked = achievementsUnlocked;
+    fresh.achievementsSeen = achievementsSeen;
+
+    const storedStoryProgress = safeInt(data.storyProgress, 0, 0, STORY_CHAPTERS.length);
+    fresh.limitedRodUnlocked = data.limitedRodUnlocked === true
+      || (STORY_ROD_UNLOCK_COUNT > 0 && storedStoryProgress >= STORY_ROD_UNLOCK_COUNT);
+    fresh.storyProgress = storedStoryProgress;
+    if (fresh.limitedRodUnlocked && fresh.storyProgress < STORY_ROD_UNLOCK_COUNT) {
+      fresh.storyProgress = STORY_ROD_UNLOCK_COUNT;
+    }
+
     const storedCharacter = CHARACTER_SKIN_BY_ID[data.characterSkin];
     const characterAllowed = storedCharacter && (storedCharacter.hidden
-      ? fresh.hiddenSkinsUnlocked
+      ? (storedCharacter.secret === 'minecraft' ? fresh.minecraftSkinsUnlocked : fresh.hiddenSkinsUnlocked)
       : ownedCharacterSkins.indexOf(storedCharacter.id) !== -1);
     fresh.characterSkin = characterAllowed
       ? storedCharacter.id
       : CHARACTER_SKINS[0].id;
     const storedBoat = BOAT_SKIN_BY_ID[data.boatSkin];
     const boatAllowed = storedBoat && (storedBoat.hidden
-      ? fresh.hiddenSkinsUnlocked
+      ? (storedBoat.secret === 'minecraft' ? fresh.minecraftSkinsUnlocked : fresh.hiddenSkinsUnlocked)
       : ownedBoatSkins.indexOf(storedBoat.id) !== -1);
     fresh.boatSkin = boatAllowed
       ? storedBoat.id
@@ -326,6 +417,19 @@
     fresh.warehouse = Array.isArray(data.warehouse)
       ? data.warehouse.slice(0, 600).map(normalizeStoredFish).filter(Boolean)
       : [];
+    const caughtCounts = {};
+    if (data.caughtCounts && typeof data.caughtCounts === 'object' && !Array.isArray(data.caughtCounts)) {
+      SPECIES.forEach(function (species) {
+        const count = safeInt(data.caughtCounts[species.id], 0, 0, 100000000);
+        if (count > 0) caughtCounts[species.id] = count;
+      });
+    } else {
+      // 旧存档没有分鱼种记录时，先把当前鱼护里的鱼作为已确认的图鉴记录。
+      fresh.warehouse.forEach(function (fish) {
+        caughtCounts[fish.speciesId] = (caughtCounts[fish.speciesId] || 0) + 1;
+      });
+    }
+    fresh.caughtCounts = caughtCounts;
     fresh.history = normalizeHistory(data.history);
     if (data.biggest && typeof data.biggest === 'object') {
       const biggestSpecies = SPECIES_BY_ID[data.biggest.speciesId];
@@ -345,6 +449,11 @@
   let state = loadState();
   let lastKnownDate = dateKey();
   let soundEgg = { step: 0, cycles: 0, lastAt: 0 };
+  let fishCountEgg = { seeded: false, last: null, low: 0, high: 0, lastAt: 0 };
+  const FISH_COUNT_EGG_TARGET = 3;
+  const FISH_COUNT_EGG_WINDOW = 20000;
+  let achievementsReady = false;
+  let storySelectedChapter = -1;
 
   function saveState() {
     if (!storageAvailable) return;
@@ -611,8 +720,144 @@
   }
 
   function percentPoints(value) {
-    const rounded = Math.round(value * 10) / 10;
-    return (Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)) + '%';
+    const rounded = Math.round(value * 100) / 100;
+    return (Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')) + '%';
+  }
+
+  /* ---------- 成就 ---------- */
+
+  function achievementValue(achievement) {
+    if (!achievement) return 0;
+    if (achievement.metric === 'totalCaught') return state.totalCaught;
+    if (achievement.metric === 'coins') return state.coins;
+    if (achievement.metric === 'gearMaxed') {
+      const level = achievement.level || CFG.LEVEL_COUNT;
+      return [state.rodLvl, state.lineLvl, state.baitLvl].filter(function (value) {
+        return value >= level;
+      }).length;
+    }
+    if (achievement.metric === 'rarity') {
+      return SPECIES.reduce(function (sum, species) {
+        if (species.rarity !== achievement.rarity) return sum;
+        return sum + (state.caughtCounts[species.id] || 0);
+      }, 0);
+    }
+    return 0;
+  }
+
+  function achievementProgressLabel(achievement) {
+    const value = achievementValue(achievement);
+    const target = achievement.target;
+    if (achievement.metric === 'coins') {
+      return '金币 ' + U.formatCoins(Math.min(value, target)) + ' / ' + U.formatCoins(target);
+    }
+    if (achievement.metric === 'gearMaxed') {
+      return '已满级 ' + Math.min(value, target) + ' / ' + target + ' 件';
+    }
+    if (achievement.metric === 'rarity') {
+      return '已钓到 ' + Math.min(value, target) + ' / ' + target + ' 条';
+    }
+    return U.formatCoins(Math.min(value, target)) + ' / ' + target + ' 条';
+  }
+
+  function achievementProgressPercent(achievement) {
+    const target = Math.max(1, Number(achievement.target) || 1);
+    return Math.max(0, Math.min(100, Math.round((achievementValue(achievement) / target) * 100)));
+  }
+
+  function updateAchievementDot() {
+    if (!els.achievementDot || !els.achievementBtn) return;
+    const unseen = state.achievementsUnlocked.some(function (achievementId) {
+      return state.achievementsSeen.indexOf(achievementId) === -1;
+    });
+    els.achievementDot.hidden = !unseen;
+    els.achievementBtn.classList.toggle('has-reward', unseen);
+  }
+
+  function syncAchievements(announce) {
+    const newly = [];
+    ACHIEVEMENTS.forEach(function (achievement) {
+      if (state.achievementsUnlocked.indexOf(achievement.id) !== -1) return;
+      if (achievementValue(achievement) >= achievement.target) {
+        state.achievementsUnlocked.push(achievement.id);
+        newly.push(achievement);
+      }
+    });
+    if (newly.length) saveState();
+    updateAchievementDot();
+    if (announce && newly.length) {
+      const titles = newly.map(function (achievement) {
+        return achievement.title;
+      });
+      const shown = titles.slice(0, 3);
+      const more = titles.length > shown.length ? ' 等 ' + titles.length + ' 项' : '';
+      showToast('成就达成：' + shown.join(' · ') + more, 'reward');
+    }
+  }
+
+  function markAchievementsSeen() {
+    let changed = false;
+    state.achievementsUnlocked.forEach(function (achievementId) {
+      if (state.achievementsSeen.indexOf(achievementId) === -1) {
+        state.achievementsSeen.push(achievementId);
+        changed = true;
+      }
+    });
+    if (changed) saveState();
+    updateAchievementDot();
+  }
+
+  function currentRodBonus() {
+    return state.limitedRodUnlocked ? (Number(LIMITED_ROD.greenBonus) || 0) : 0;
+  }
+
+  function storyObjectiveCount(objective) {
+    if (!objective) return 0;
+    if (objective.kind === 'totalCaught') return state.totalCaught;
+    if (objective.kind === 'sceneUnlocked') {
+      return state.unlockedScenes.indexOf(objective.sceneId) !== -1 ? 1 : 0;
+    }
+    if (objective.kind === 'rarityAtLeast') {
+      const minRank = RARITY_ORDER.indexOf(objective.rarity || 'rare');
+      return SPECIES.reduce(function (sum, species) {
+        const rank = RARITY_ORDER.indexOf(species.rarity);
+        if (rank < minRank) return sum;
+        return sum + (state.caughtCounts[species.id] || 0);
+      }, 0);
+    }
+    return 0;
+  }
+
+  function storyObjectiveMet(chapter) {
+    if (!chapter || !chapter.objective) return true;
+    return storyObjectiveCount(chapter.objective) >= chapter.objective.target;
+  }
+
+  function currentStoryChapter() {
+    return STORY_CHAPTERS[state.storyProgress] || null;
+  }
+
+  function storyIsReady() {
+    return state.storyProgress < STORY_CHAPTERS.length && storyObjectiveMet(STORY_CHAPTERS[state.storyProgress]);
+  }
+
+  function updateStoryDot() {
+    const ready = storyIsReady();
+    if (els.storyDot) els.storyDot.hidden = !ready;
+    if (els.storyBtn) {
+      els.storyBtn.classList.toggle('is-ready', ready);
+      const chapter = currentStoryChapter();
+      const label = chapter ? chapter.label + '「' + chapter.title + '」' : '全部章节已完成';
+      els.storyBtn.title = '剧情模式：' + label;
+      els.storyBtn.setAttribute('aria-label', '剧情模式，' + label);
+    }
+  }
+
+  function radarWheelShares(rodLevel, lineLevel, rodBonus) {
+    if (activeFish && activeFish.species) {
+      return U.wheelShares(rodLevel, lineLevel, activeFish.species.rarity, rodBonus);
+    }
+    return U.pondWheelShares(scene ? scene.pond : [], rodLevel, lineLevel, rodBonus);
   }
 
   function fishIconSVG(fish) {
@@ -695,7 +940,7 @@
         text = '鱼竿一扬，鱼钩划出一道弧线……';
         break;
       case 'waiting':
-        text = '浮漂静静晃着，' + bait.name + '的咬钩概率是 ' + U.percent(bait.bite) + '。';
+        text = '浮漂静静晃着，' + bait.name + '的咬钩概率是 ' + percentPoints(bait.bite * 100) + '。';
         break;
       case 'bite':
         text = '咬钩了！在倒计时结束前点击「提竿」或湖面！';
@@ -730,7 +975,7 @@
       extraClass = 'is-busy';
     } else if (mode === 'waiting') {
       text = '静候鱼讯…';
-      sub = '咬钩概率 ' + U.percent(bait.bite);
+      sub = '咬钩概率 ' + percentPoints(bait.bite * 100);
       disabled = true;
       extraClass = 'is-busy';
     } else if (mode === 'bite') {
@@ -769,6 +1014,7 @@
   function refreshUI() {
     if (!scene) return;
     scene.setGear(state.rodLvl, state.lineLvl, state.baitLvl);
+    scene.setLimitedRod(state.limitedRodUnlocked === true);
     setNumberText(els.coinCount, state.coins);
     setNumberText(els.baitCount, state.baitCount);
 
@@ -791,22 +1037,30 @@
     els.sceneNameChip.title = currentScene.weather +
       ' · 稀有 ' + formatShare(currentSceneStats.rareShare) +
       ' / 传说 ' + formatShare(currentSceneStats.legendaryShare) +
+      ' / 神秘 ' + formatShare(currentSceneStats.mysteryShare) +
       ' / 其他 ' + formatShare(currentSceneStats.otherShare) +
       (Number(currentScene.weightBoost) > 1 ? ' · 鱼群体重 ×' + currentScene.weightBoost : '');
-    els.sceneIcon.className = currentScene.theme === 'night' ? 'meta-moon' : 'meta-sun';
+    els.sceneIcon.className = currentScene.theme === 'day' ? 'meta-sun' : 'meta-moon';
     els.sceneBtn.title = '场景：' + currentScene.name;
     els.sceneBtn.setAttribute('aria-label', '切换垂钓场景，当前' + currentScene.name);
 
-    const rod = RODS[state.rodLvl - 1];
+    const baseRod = RODS[state.rodLvl - 1];
+    const limitedRod = state.limitedRodUnlocked === true;
+    const rodName = limitedRod ? LIMITED_ROD.name : baseRod.name;
+    const rodDesc = limitedRod ? LIMITED_ROD.desc : baseRod.desc;
+    const rodGreen = baseRod.green + currentRodBonus();
     const line = LINES[state.lineLvl - 1];
     const bait = BAITS[state.baitLvl - 1];
-    const shares = U.wheelShares(state.rodLvl, state.lineLvl);
-    const minWeight = SPECIES.reduce(function (min, species) {
+    const shares = radarWheelShares(state.rodLvl, state.lineLvl, currentRodBonus());
+    const catchableSpecies = SPECIES.filter(function (species) {
+      return species.spawn > 0;
+    });
+    const minWeight = (catchableSpecies.length ? catchableSpecies : SPECIES).reduce(function (min, species) {
       return Math.min(min, species.min);
     }, Infinity);
 
-    els.rodPillName.textContent = rod.name;
-    els.rodPillLv.textContent = 'Lv.' + state.rodLvl;
+    els.rodPillName.textContent = rodName;
+    els.rodPillLv.textContent = limitedRod ? '限定' : 'Lv.' + state.rodLvl;
     els.linePillName.textContent = line.name;
     els.linePillLv.textContent = 'Lv.' + state.lineLvl;
     els.baitPillName.textContent = bait.name;
@@ -814,14 +1068,20 @@
     const linePill = els.linePillName.closest('.gear-pill');
     if (linePill) linePill.title = '鱼钩：' + line.hookName;
     const rodPill = els.rodPillName.closest('.gear-pill');
-    if (rodPill) rodPill.title = rod.desc;
+    const minecraftCombo = state.characterSkin === 'steve' && state.boatSkin === 'oakboat';
+    if (rodPill) {
+      rodPill.title = rodDesc + (minecraftCombo ? '（当前外观：《我的世界》鱼竿）' : '');
+      rodPill.classList.toggle('is-limited', limitedRod);
+      rodPill.classList.toggle('is-minecraft', minecraftCombo);
+    }
     const baitPill = els.baitPillName.closest('.gear-pill');
     if (baitPill) baitPill.title = bait.desc;
 
-    els.sideRodName.textContent = rod.name;
-    els.sideRodLv.textContent = 'Lv.' + state.rodLvl;
+    els.sideRodName.textContent = rodName;
+    els.sideRodLv.textContent = limitedRod ? '限定' : 'Lv.' + state.rodLvl;
     els.sideRodPips.innerHTML = pipsHTML(state.rodLvl);
-    els.sideRodEffect.textContent = '绿区 +' + rod.green + '%';
+    els.sideRodPips.classList.toggle('is-limited', limitedRod);
+    els.sideRodEffect.innerHTML = '绿区 +' + rodGreen + '%' + (limitedRod ? '<small>限定 +' + currentRodBonus() + '%</small>' : '');
     els.sideLineName.textContent = line.name;
     els.sideLineLv.textContent = 'Lv.' + state.lineLvl;
     els.sideLinePips.innerHTML = pipsHTML(state.lineLvl);
@@ -829,7 +1089,12 @@
     els.sideBaitName.textContent = bait.name;
     els.sideBaitLv.textContent = 'Lv.' + state.baitLvl;
     els.sideBaitPips.innerHTML = pipsHTML(state.baitLvl);
-    els.sideBaitEffect.textContent = '咬钩 ' + U.percent(bait.bite);
+    els.sideBaitEffect.textContent = '咬钩 ' + percentPoints(bait.bite * 100);
+
+    const fishCount = state.fishCount;
+    els.fishCountRange.value = String(fishCount);
+    els.fishCountRange.setAttribute('aria-valuetext', fishCount + ' 尾');
+    els.fishCountValue.textContent = fishCount + ' 尾';
 
     els.probGreen.style.width = shares.green + '%';
     els.probYellow.style.width = shares.yellow + '%';
@@ -837,12 +1102,18 @@
     els.probGreen.querySelector('b').textContent = shares.green + '%';
     els.probYellow.querySelector('b').textContent = shares.yellow + '%';
     els.probRed.querySelector('b').textContent = shares.red + '%';
-    els.probBar.setAttribute('aria-label', '转盘概率：绿区 ' + shares.green + '%，黄区 ' + shares.yellow + '%，红区 ' + shares.red + '%');
+    els.probBar.setAttribute('aria-label', '转盘概率（' + (activeFish ? '当前目标鱼' : '当前鱼群平均') + '）：绿区 ' + shares.green + '%，黄区 ' + shares.yellow + '%，红区 ' + shares.red + '%');
 
-    els.statBite.textContent = U.percent(bait.bite);
+    els.statBite.textContent = percentPoints(bait.bite * 100);
     els.statGreen.textContent = shares.green + '%';
     els.statYellow.textContent = U.percent(U.yellowChance(D.MAX_FISH_WEIGHT)) + '–' + U.percent(U.yellowChance(minWeight));
     els.statSnap.textContent = U.percent(U.lineSnapChance(minWeight, state.lineLvl)) + '–' + U.percent(U.lineSnapChance(D.MAX_FISH_WEIGHT, state.lineLvl));
+    if (activeFish && activeFish.species) {
+      const targetRarity = RARITY[activeFish.species.rarity] || RARITY.common;
+      els.radarHint.textContent = '当前目标鱼（' + targetRarity.label + '）的稀有度已计入转盘；鱼重 ' + U.formatWeight(activeFish.weight) + ' 影响黄区与断线率。';
+    } else {
+      els.radarHint.textContent = '概率按当前 ' + (scene ? scene.pond.length : fishCount) + ' 尾鱼群平均；稀有度调整绿 / 黄 / 红，鱼重影响黄区与断线率。';
+    }
 
     els.logList.innerHTML = renderLogItems();
     els.pondCountChip.textContent = '湖中鱼群 ' + scene.pond.length + ' 尾';
@@ -850,6 +1121,8 @@
     updateStatusUI();
     updateCastButton();
     updateBitePromptVisibility();
+    syncAchievements(achievementsReady);
+    updateStoryDot();
   }
 
   /* ---------- 咬钩倒计时 ---------- */
@@ -948,6 +1221,15 @@
     }, T.castMs);
   }
 
+  function setFishCount(value) {
+    const next = U.clamp(Math.round(Number(value) || CFG.FISH_COUNT), CFG.FISH_COUNT_MIN, CFG.FISH_COUNT_MAX);
+    if (next === state.fishCount && scene && scene.fishCount === next) return;
+    state.fishCount = next;
+    scene.setFishCount(next);
+    saveState();
+    refreshUI();
+  }
+
   function beginBite() {
     if (mode !== 'waiting') return;
     mode = 'bite';
@@ -1010,6 +1292,10 @@
     checkin: { el: els.modalCheckin, render: renderCheckin },
     warehouse: { el: els.modalWarehouse, render: renderWarehouse },
     shop: { el: els.modalShop, render: renderShop },
+    lottery: { el: els.modalLottery, render: renderLottery },
+    achievements: { el: els.modalAchievements, render: renderAchievements },
+    story: { el: els.modalStory, render: renderStory },
+    almanac: { el: els.modalAlmanac, render: renderAlmanac },
     scene: { el: els.modalScene, render: renderScene },
     skin: { el: els.modalSkin, render: renderSkin },
     help: { el: els.modalHelp, render: renderHelp }
@@ -1019,6 +1305,10 @@
     checkin: '签到',
     warehouse: '仓库',
     shop: '商店',
+    lottery: '抽奖',
+    achievements: '成就',
+    story: '剧情',
+    almanac: '图鉴',
     scene: '场景',
     skin: '皮肤',
     help: '玩法说明'
@@ -1031,6 +1321,9 @@
     if (mode !== 'idle') {
       showToast('先完成这一竿，再打开' + (MODAL_LABELS[name] || '菜单') + '。', 'warn');
       return;
+    }
+    if (name === 'story') {
+      storySelectedChapter = Math.min(state.storyProgress, STORY_CHAPTERS.length - 1);
     }
     focusBeforeModal = document.activeElement;
     def.render();
@@ -1292,16 +1585,18 @@
     if (!next) return '<span class="upgrade-max">已达到最高等级，效果已全部生效。</span>';
     let effect;
     if (type === 'rod') {
-      const before = U.wheelShares(state.rodLvl, state.lineLvl).green;
-      const after = U.wheelShares(state.rodLvl + 1, state.lineLvl).green;
+      const rodBonus = currentRodBonus();
+      const before = radarWheelShares(state.rodLvl, state.lineLvl, rodBonus).green;
+      const after = radarWheelShares(state.rodLvl + 1, state.lineLvl, rodBonus).green;
       effect = '<span>绿区 <strong>' + before + '% → ' + after + '%</strong></span>';
     } else if (type === 'line') {
-      const before = U.wheelShares(state.rodLvl, state.lineLvl).green;
-      const after = U.wheelShares(state.rodLvl, state.lineLvl + 1).green;
+      const rodBonus = currentRodBonus();
+      const before = radarWheelShares(state.rodLvl, state.lineLvl, rodBonus).green;
+      const after = radarWheelShares(state.rodLvl, state.lineLvl + 1, rodBonus).green;
       effect = '<span>绿区 <strong>' + before + '% → ' + after + '%</strong>，</span>' +
         '<span>断线风险 <strong>-' + percentPoints(current.snapReduction * 100) + ' → -' + percentPoints(next.snapReduction * 100) + '</strong></span>';
     } else {
-      effect = '<span>咬钩概率 <strong>' + U.percent(current.bite) + ' → ' + U.percent(next.bite) + '</strong></span>';
+      effect = '<span>咬钩概率 <strong>' + percentPoints(current.bite * 100) + ' → ' + percentPoints(next.bite * 100) + '</strong></span>';
     }
     return '<span>下一级 <strong>' + esc(next.name) + '</strong>：</span>' + effect;
   }
@@ -1358,11 +1653,14 @@
     const savedScroll = focusKey && shopCard ? shopCard.scrollTop : 0;
     els.shopBody.innerHTML =
       '<div class="shop-purse"><span>我的金币</span><strong><svg class="icon" aria-hidden="true"><use href="#icon-coin"></use></svg>' + U.formatCoins(state.coins) + '</strong></div>' +
-      '<div class="shop-section-title"><h3>升级装备</h3><span>鱼竿、鱼线 / 鱼钩、鱼饵各 5 级，升级后立即生效</span></div>' +
+      (state.limitedRodUnlocked
+        ? '<div class="shop-limited-note"><svg class="icon" aria-hidden="true"><use href="#icon-rod"></use></svg><span>剧情限定鱼竿「' + esc(LIMITED_ROD.name) + '」已生效：绿区额外 +' + LIMITED_ROD.greenBonus + '%；升级鱼竿仍会提升基础效果。</span></div>'
+        : '') +
+      '<div class="shop-section-title"><h3>升级装备</h3><span>鱼竿、鱼线 / 鱼钩、鱼饵各 10 级；1–5 级效果为旧版的一半，升级后立即生效</span></div>' +
       shopUpgradeCard('rod') + shopUpgradeCard('line') + shopUpgradeCard('bait') +
       '<div class="shop-section-title"><h3>鱼饵补给</h3><span>鱼饵是消耗品，抛竿一次用掉 1 个</span></div>' +
       shopBaitPackCard() +
-      '<p class="shop-note">鱼饵等级会永久提升咬钩概率；升级后现有鱼饵也会按新等级发挥效果。断线维修费为 ' + CFG.LINE_REPAIR_BASE + ' + 鱼线等级 × ' + CFG.LINE_REPAIR_PER_LEVEL + ' 金币，金币不足时渔具店会免单。</p>';
+      '<p class="shop-note">鱼饵等级会永久提升咬钩概率；升级后现有鱼饵也会按新等级发挥效果。绿区预估值已计入当前鱼群的稀有度修正。断线维修费为 ' + CFG.LINE_REPAIR_BASE + ' + 鱼线等级 × ' + CFG.LINE_REPAIR_PER_LEVEL + ' 金币，金币不足时渔具店会免单。</p>';
     if (shopCard) shopCard.scrollTop = savedScroll;
 
     if (focusKey) {
@@ -1419,6 +1717,490 @@
     if (activeModal && activeModal.name === 'shop') renderShop('bait-pack');
   }
 
+  /* ---------- 幸运抽奖 ---------- */
+
+  function lotteryClaimedList() {
+    return state.lotteryClaimed || [];
+  }
+
+  function lotteryNextCost() {
+    const draws = lotteryClaimedList().length;
+    if (draws >= LOTTERY_PRIZES.length) return null;
+    return Math.round(CFG.LOTTERY.START_COST * Math.pow(CFG.LOTTERY.COST_MULTIPLIER, draws));
+  }
+
+  function lotteryPrizeWeight(prize) {
+    const weight = prize && prize.grand ? CFG.LOTTERY.GRAND_WEIGHT : CFG.LOTTERY.OTHER_WEIGHT;
+    return Math.max(0, Number(weight) || 0);
+  }
+
+  function pickLotteryPrize(remaining) {
+    const totalWeight = remaining.reduce(function (sum, prize) {
+      return sum + lotteryPrizeWeight(prize);
+    }, 0);
+    if (totalWeight <= 0) {
+      return remaining[Math.floor(Math.random() * remaining.length)];
+    }
+    let roll = Math.random() * totalWeight;
+    for (let i = 0; i < remaining.length; i += 1) {
+      const weight = lotteryPrizeWeight(remaining[i]);
+      if (roll < weight) return remaining[i];
+      roll -= weight;
+    }
+    return remaining[remaining.length - 1];
+  }
+
+  function lotteryPrizeSkin(prize) {
+    if (!prize || prize.type !== 'skin') return null;
+    return prize.skinKind === 'character'
+      ? CHARACTER_SKIN_BY_ID[prize.skinId] || null
+      : BOAT_SKIN_BY_ID[prize.skinId] || null;
+  }
+
+  function grantLotteryPrize(prize) {
+    if (!prize) return;
+    if (prize.type === 'coins') {
+      state.coins += prize.amount;
+      return;
+    }
+    if (prize.type === 'bait') {
+      state.baitCount += prize.amount;
+      return;
+    }
+    if (prize.type === 'skin') {
+      const skin = lotteryPrizeSkin(prize);
+      if (!skin) return;
+      const ownedList = prize.skinKind === 'character' ? state.ownedCharacterSkins : state.ownedBoatSkins;
+      if (ownedList.indexOf(skin.id) === -1) ownedList.push(skin.id);
+      if (prize.skinKind === 'character') state.characterSkin = skin.id;
+      else state.boatSkin = skin.id;
+      if (scene) scene.setSkins(state.characterSkin, state.boatSkin);
+    }
+  }
+
+  function runLottery() {
+    if (isActionLocked('lottery', 420)) return;
+    const claimed = lotteryClaimedList();
+    if (claimed.length >= LOTTERY_PRIZES.length) {
+      showToast('本轮抽奖的 ' + LOTTERY_PRIZES.length + ' 件奖品已经全部抽完了。', 'info');
+      return;
+    }
+    const cost = lotteryNextCost();
+    if (state.coins < cost) {
+      showToast('金币不足，抽奖需要 ' + U.formatCoins(cost) + ' 金币，还差 ' + U.formatCoins(cost - state.coins) + ' 金币。', 'warn');
+      return;
+    }
+    const remaining = LOTTERY_PRIZES.filter(function (prize) {
+      return claimed.indexOf(prize.id) === -1;
+    });
+    if (!remaining.length) return;
+    const prize = pickLotteryPrize(remaining);
+    state.coins -= cost;
+    claimed.push(prize.id);
+    state.lotteryLast = prize.id;
+    grantLotteryPrize(prize);
+    if (prize.type === 'skin') {
+      logEvent('抽奖第 ' + claimed.length + ' 次：抽中「' + prize.name + '」，已自动换上', 'upgrade');
+    } else if (prize.type === 'coins') {
+      logEvent('抽奖第 ' + claimed.length + ' 次：获得「' + prize.name + '」', 'sale');
+    } else {
+      logEvent('抽奖第 ' + claimed.length + ' 次：获得「' + prize.name + '」', 'info');
+    }
+    refreshUI();
+    if (prize.grand) playUpgrade();
+    else playCoin();
+    showToast(prize.grand ? '大奖降临！抽中「' + prize.name + '」' : '抽中「' + prize.name + '」', prize.grand ? 'reward' : 'sale');
+    if (activeModal && activeModal.name === 'lottery') {
+      renderLottery();
+      window.requestAnimationFrame(function () {
+        const nextButton = els.lotteryBody.querySelector('[data-lottery-draw]');
+        if (nextButton) nextButton.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  function renderLottery() {
+    const claimed = lotteryClaimedList();
+    const claimedMap = {};
+    claimed.forEach(function (prizeId) {
+      claimedMap[prizeId] = true;
+    });
+    const total = LOTTERY_PRIZES.length;
+    const draws = claimed.length;
+    const allDone = draws >= total;
+    const cost = lotteryNextCost();
+    const lastPrize = LOTTERY_PRIZES.filter(function (prize) {
+      return prize.id === state.lotteryLast;
+    })[0] || null;
+
+    const grandPrizes = LOTTERY_PRIZES.filter(function (prize) {
+      return prize.grand;
+    });
+    const otherPrizes = LOTTERY_PRIZES.filter(function (prize) {
+      return !prize.grand;
+    });
+
+    const grandCards = grandPrizes.map(function (prize) {
+      const skin = lotteryPrizeSkin(prize);
+      const preview = skin
+        ? (prize.skinKind === 'character' ? characterPixelPreviewSVG(skin) : boatSkinPreviewSVG(skin))
+        : '';
+      const claimedCls = claimedMap[prize.id] ? ' is-claimed' : '';
+      return '<article class="lottery-prize is-grand' + claimedCls + '" data-lottery-prize="' + esc(prize.id) + '">' +
+        '<div class="lottery-prize-art ' + (prize.skinKind === 'character' ? 'is-character' : 'is-boat') + '">' +
+        preview +
+        '<span class="lottery-prize-tag">' + esc(prize.tag) + '</span>' +
+        (claimedMap[prize.id] ? '<span class="lottery-claimed-mark">已抽中</span>' : '') +
+        '</div>' +
+        '<div class="lottery-prize-copy">' +
+        '<div class="lottery-prize-title"><h3>' + esc(prize.name) + '</h3><span class="lottery-grand-badge">大奖</span></div>' +
+        '<p class="lottery-prize-desc">' + esc(prize.desc) + '</p>' +
+        '</div>' +
+        '</article>';
+    }).join('');
+
+    const smallCards = otherPrizes.map(function (prize) {
+      const claimedCls = claimedMap[prize.id] ? ' is-claimed' : '';
+      const icon = prize.type === 'coins'
+        ? '<svg class="icon" aria-hidden="true"><use href="#icon-coin"></use></svg>'
+        : '<svg class="icon" aria-hidden="true"><use href="#icon-bait"></use></svg>';
+      return '<article class="lottery-prize is-small' + claimedCls + '" data-lottery-prize="' + esc(prize.id) + '">' +
+        '<div class="lottery-prize-icon is-' + esc(prize.type) + '">' + icon + '</div>' +
+        '<div class="lottery-prize-copy">' +
+        '<strong class="lottery-small-title">' + esc(prize.name) + '</strong>' +
+        '<span class="lottery-small-tag">' + esc(prize.tag) + '</span>' +
+        '</div>' +
+        (claimedMap[prize.id] ? '<span class="lottery-claimed-mark" aria-label="已抽中">✓</span>' : '') +
+        '</article>';
+    }).join('');
+
+    const progressPct = total ? Math.round((draws / total) * 100) : 0;
+    const progressText = allDone
+      ? '<span>' + total + ' 件秘宝已全部抽完</span>'
+      : '<span>下一抽 <strong>' + U.formatCoins(cost) + ' 金币</strong></span>';
+
+    let resultHtml;
+    if (lastPrize) {
+      resultHtml = '<div class="lottery-result' + (lastPrize.grand ? ' is-grand' : '') + '">' +
+        '<span class="lottery-result-kicker">' + (lastPrize.grand ? '大奖降临' : '上一抽') + '</span>' +
+        '<strong>' + esc(lastPrize.name) + '</strong>' +
+        '<p>' + esc(lastPrize.desc) + '</p>' +
+        '</div>';
+    } else {
+      resultHtml = '<div class="lottery-result is-empty">' +
+        '<span class="lottery-result-kicker">星海秘藏</span>' +
+        '<strong>' + total + ' 件秘宝，等你来抽</strong>' +
+        '<p>第 1 抽只需要 ' + U.formatCoins(CFG.LOTTERY.START_COST) + ' 金币，之后每次翻倍。</p>' +
+        '</div>';
+    }
+
+    let drawButton;
+    if (allDone) {
+      drawButton = '<button class="btn btn-primary lottery-draw-btn" type="button" disabled>本轮已抽完</button>';
+    } else {
+      const affordable = state.coins >= cost;
+      const gap = Math.max(0, cost - state.coins);
+      drawButton = '<button class="btn btn-primary lottery-draw-btn' + (affordable ? '' : ' is-short') + '" type="button" data-lottery-draw data-focus-key="lottery-draw" title="' +
+        (affordable ? '花费 ' + U.formatCoins(cost) + ' 金币抽一次' : '金币不足，还差 ' + U.formatCoins(gap) + ' 金币') +
+        '" aria-label="' + (affordable ? '抽一次，花费 ' + U.formatCoins(cost) + ' 金币' : '金币不足，还差 ' + U.formatCoins(gap) + ' 金币，抽一次需要 ' + U.formatCoins(cost) + ' 金币') + '">' +
+        '<span>抽一次</span>' +
+        '<span class="price"><svg class="icon" aria-hidden="true"><use href="#icon-coin"></use></svg>' + U.formatCoins(cost) + '</span>' +
+        '</button>';
+    }
+
+    els.lotteryBody.innerHTML =
+      '<div class="lottery-top">' +
+      '<div class="shop-purse"><span>我的金币</span><strong><svg class="icon" aria-hidden="true"><use href="#icon-coin"></use></svg>' + U.formatCoins(state.coins) + '</strong></div>' +
+      '<div class="lottery-progress">' +
+      '<div class="lottery-progress-head"><span>已抽 <strong>' + draws + ' / ' + total + '</strong></span>' + progressText + '</div>' +
+      '<div class="lottery-progress-track"><i style="width:' + progressPct + '%"></i></div>' +
+      '</div>' +
+      '</div>' +
+      '<section class="lottery-section">' +
+      '<div class="lottery-section-head"><h3>大奖</h3><span>高级皮肤 · 抽奖限定</span></div>' +
+      '<div class="lottery-grand-grid">' + grandCards + '</div>' +
+      '</section>' +
+      '<section class="lottery-section">' +
+      '<div class="lottery-section-head"><h3>其他奖励</h3><span>共 ' + otherPrizes.length + ' 件</span></div>' +
+      '<div class="lottery-small-grid">' + smallCards + '</div>' +
+      '</section>' +
+      resultHtml +
+      '<div class="lottery-actions">' + drawButton + '</div>' +
+      '<p class="shop-note">共 ' + total + ' 件奖品，不放回抽取；第 1 抽 ' + U.formatCoins(CFG.LOTTERY.START_COST) + ' 金币，之后每次翻倍；抽完 ' + total + ' 件后本轮结束。大奖的命中权重远低于其他奖励；抽中高级皮肤会自动换上，也可以在「皮肤」中自由切换。</p>';
+  }
+
+  /* ---------- 成就 ---------- */
+
+  function achievementCardHTML(achievement) {
+    const done = state.achievementsUnlocked.indexOf(achievement.id) !== -1;
+    const percent = done ? 100 : achievementProgressPercent(achievement);
+    const rarityClass = achievement.rarity ? ' rarity-' + achievement.rarity : '';
+    return '<article class="achievement-card' + (done ? ' is-done' : '') + rarityClass + '" data-achievement="' + esc(achievement.id) + '">' +
+      '<span class="achievement-icon" aria-hidden="true"><svg class="icon"><use href="#icon-' + esc(achievement.icon) + '"></use></svg></span>' +
+      '<div class="achievement-copy">' +
+      '<div class="achievement-title-row"><h4>' + esc(achievement.title) + '</h4><span class="achievement-status">' + (done ? '已达成' : '进行中') + '</span></div>' +
+      '<p>' + esc(achievement.desc) + '</p>' +
+      '<div class="achievement-progress"><span>' + esc(achievementProgressLabel(achievement)) + '</span><b>' + percent + '%</b></div>' +
+      '<div class="achievement-bar"><i style="width:' + percent + '%"></i></div>' +
+      '</div>' +
+      '</article>';
+  }
+
+  function renderAchievements() {
+    const completed = state.achievementsUnlocked.length;
+    const total = ACHIEVEMENTS.length;
+    const summaryPercent = total ? Math.round((completed / total) * 100) : 0;
+    const categoryIcons = {
+      growth: 'rod',
+      rarity: 'almanac',
+      challenge: 'trophy'
+    };
+    const sections = ACHIEVEMENT_CATEGORIES.map(function (category) {
+      const list = ACHIEVEMENTS.filter(function (achievement) {
+        return achievement.category === category.id;
+      });
+      const doneCount = list.filter(function (achievement) {
+        return state.achievementsUnlocked.indexOf(achievement.id) !== -1;
+      }).length;
+      const cards = list.map(achievementCardHTML).join('');
+      return '<section class="achievement-section" data-achievement-category="' + esc(category.id) + '">' +
+        '<div class="achievement-section-head">' +
+        '<div class="achievement-section-title">' +
+        '<span class="achievement-section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-' + esc(categoryIcons[category.id] || 'trophy') + '"></use></svg></span>' +
+        '<div><h3>' + esc(category.title) + '</h3><span>' + esc(category.hint) + '</span></div>' +
+        '</div>' +
+        '<strong class="achievement-section-count">' + doneCount + ' / ' + list.length + '</strong>' +
+        '</div>' +
+        '<div class="achievement-grid">' + cards + '</div>' +
+        '</section>';
+    }).join('');
+
+    els.achievementsBody.innerHTML =
+      '<div class="achievement-summary">' +
+      '<span class="achievement-summary-icon" aria-hidden="true"><svg class="icon"><use href="#icon-trophy"></use></svg></span>' +
+      '<div class="achievement-summary-copy">' +
+      '<span>已达成成就</span>' +
+      '<strong>' + completed + ' / ' + total + '</strong>' +
+      '<div class="achievement-summary-track"><i style="width:' + summaryPercent + '%"></i></div>' +
+      '</div>' +
+      '<span class="achievement-summary-note">达成后自动记录<br>永久保留</span>' +
+      '</div>' +
+      sections +
+      '<p class="shop-note achievement-note">成就会根据当前存档自动结算并永久保留；已经达成后不会再因为花费金币或更换装备而失效。</p>';
+
+    markAchievementsSeen();
+  }
+
+  /* ---------- 剧情模式 ---------- */
+
+  function limitedRodSVG() {
+    return '<svg class="story-rod-svg" viewBox="0 0 150 54" aria-hidden="true">' +
+      '<ellipse cx="76" cy="46" rx="67" ry="5" fill="rgba(7,30,40,.28)"/>' +
+      '<path d="M20 42C56 34 103 20 138 8" fill="none" stroke="rgba(5,24,34,.4)" stroke-width="8" stroke-linecap="round"/>' +
+      '<path d="M20 42C56 34 103 20 138 8" fill="none" stroke="' + LIMITED_ROD.color + '" stroke-width="5" stroke-linecap="round"/>' +
+      '<path d="M20 42C56 34 103 20 138 8" fill="none" stroke="' + LIMITED_ROD.accent + '" stroke-width="1.3" stroke-linecap="round" opacity=".9"/>' +
+      '<circle cx="36" cy="37" r="8" fill="' + LIMITED_ROD.reel + '" stroke="#092431" stroke-width="2"/>' +
+      '<circle cx="36" cy="37" r="3.4" fill="' + LIMITED_ROD.accent + '"/>' +
+      '<path d="M19 39c-6-2-9-6-8-11 3 2 5 5 6 8" fill="none" stroke="' + LIMITED_ROD.accent + '" stroke-width="2" stroke-linecap="round"/>' +
+      '<g fill="' + LIMITED_ROD.glow + '"><path d="M108 8l1.6 4.3 4.3 1.6-4.3 1.6-1.6 4.3-1.6-4.3-4.3-1.6 4.3-1.6Z"/><path d="M129 25l1.2 3.2 3.2 1.2-3.2 1.2-1.2 3.2-1.2-3.2-3.2-1.2 3.2-1.2Z"/></g>' +
+      '</svg>';
+  }
+
+  function renderStory() {
+    const total = STORY_CHAPTERS.length;
+    const current = state.storyProgress;
+    const allDone = current >= total;
+    if (storySelectedChapter < 0 || storySelectedChapter >= total || storySelectedChapter > current) {
+      storySelectedChapter = Math.min(current, total - 1);
+    }
+    const selected = storySelectedChapter;
+    const chapter = STORY_CHAPTERS[selected];
+    const selectedDone = selected < current;
+    const selectedCurrent = selected === current && !allDone;
+    const selectedIsRodChapter = selected === STORY_ROD_UNLOCK_INDEX;
+    const rewardOwned = state.limitedRodUnlocked === true;
+
+    const chapterButtons = STORY_CHAPTERS.map(function (item, index) {
+      const done = index < current;
+      const active = index === current;
+      const locked = index > current;
+      const selectedNow = index === selected;
+      const mark = done
+        ? '<svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>'
+        : locked
+          ? '<svg class="icon" aria-hidden="true"><use href="#icon-lock"></use></svg>'
+          : String(index + 1);
+      return '<button class="story-chapter-btn' + (done ? ' is-done' : '') + (active ? ' is-current' : '') + (locked ? ' is-locked' : '') + (selectedNow ? ' is-selected' : '') + '" type="button" data-story-chapter="' + index + '"' + (locked ? ' disabled' : '') + '>' +
+        '<span class="story-chapter-mark">' + mark + '</span>' +
+        '<span class="story-chapter-copy"><small>' + esc(item.label) + '</small><strong>' + esc(item.title) + '</strong></span>' +
+        '</button>';
+    }).join('');
+
+    const dialogue = chapter.dialogue.map(function (line) {
+      return '<div class="story-line' + (line.speaker === '你' ? ' is-player' : '') + '">' +
+        '<span class="story-speaker">' + esc(line.speaker) + '</span>' +
+        '<p>' + esc(line.text) + '</p>' +
+        '</div>';
+    }).join('');
+
+    let objectiveHtml = '';
+    if (chapter.objective) {
+      const value = storyObjectiveCount(chapter.objective);
+      const done = value >= chapter.objective.target;
+      const percent = Math.min(100, Math.round((value / chapter.objective.target) * 100));
+      objectiveHtml = '<div class="story-objective' + (done ? ' is-done' : '') + '">' +
+        '<div class="story-objective-head"><span>章节任务</span><b>' + (done ? '已完成' : '进行中') + '</b></div>' +
+        '<strong>' + esc(chapter.objective.label) + ' <em>' + Math.min(value, chapter.objective.target) + ' / ' + chapter.objective.target + '</em> ' + esc(chapter.objective.unit || '条') + '</strong>' +
+        '<div class="story-bar"><i style="width:' + percent + '%"></i></div>' +
+        '</div>';
+    } else {
+      const isRodChapter = chapter.reward === 'limitedRod';
+      const isFinalChapter = selected === total - 1;
+      objectiveHtml = '<div class="story-objective is-done">' +
+        '<div class="story-objective-head"><span>' + (isRodChapter ? '主线节点' : (isFinalChapter ? '终章' : '剧情')) + '</span><b>阅读完成</b></div>' +
+        '<strong>' + (isRodChapter ? '收下老渔夫留下的限定鱼竿' : '拆开湖心寄来的下一封信') + '</strong>' +
+        '</div>';
+    }
+
+    const rewardHtml = selectedIsRodChapter
+      ? '<div class="story-reward' + (rewardOwned ? ' is-owned' : '') + '">' +
+        '<div class="story-reward-art">' + limitedRodSVG() + '</div>' +
+        '<div class="story-reward-copy">' +
+        '<span>剧情限定鱼竿</span><h4>' + esc(LIMITED_ROD.name) + '</h4>' +
+        '<p>' + esc(LIMITED_ROD.desc) + '</p>' +
+        '<b class="story-reward-status">' + (rewardOwned ? '已获得 · 已自动装备' : '剧情奖励 · 完成本段剧情后获得') + '</b>' +
+        '</div></div>'
+      : '';
+
+    let actionHtml = '';
+    if (allDone) {
+      actionHtml = '<div class="story-complete"><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg><span>全部章节已完成</span></div>';
+    } else if (selected === current) {
+      if (storyObjectiveMet(chapter)) {
+        const nextLabel = selectedIsRodChapter && !rewardOwned
+          ? '收下「' + esc(LIMITED_ROD.name) + '」'
+          : (selected === total - 1 ? '读完终章' : '继续剧情');
+        actionHtml = '<button class="btn btn-primary btn-block story-next-btn" type="button" data-story-next>' +
+          nextLabel +
+          '</button>';
+      } else {
+        actionHtml = '<button class="btn btn-primary btn-block story-next-btn" type="button" disabled>尚未满足条件</button>';
+      }
+    } else if (selected < current) {
+      actionHtml = '<button class="link-btn story-back-btn" type="button" data-story-chapter="' + current + '">回到当前章节</button>';
+    }
+
+    const statusLabel = selectedDone ? '已读' : selectedCurrent ? '当前章节' : '未解锁';
+    els.storyBody.innerHTML =
+      '<div class="story-layout">' +
+      '<aside class="story-rail">' +
+      '<div class="story-rail-head"><span>湖心旧事</span><strong>' + Math.min(current, total) + ' / ' + total + '</strong></div>' +
+      '<div class="story-chapter-list">' + chapterButtons + '</div>' +
+      '</aside>' +
+      '<section class="story-main">' +
+      '<div class="story-hero">' +
+      '<div class="story-hero-copy"><span class="story-kicker">' + esc(chapter.label) + ' · ' + statusLabel + '</span><h3>' + esc(chapter.title) + '</h3><p>' + esc(chapter.summary) + '</p></div>' +
+      '<div class="story-portrait">' + characterPixelPreviewSVG(STORY_NPC) + '</div>' +
+      '</div>' +
+      '<div class="story-dialogue">' + dialogue + '</div>' +
+      objectiveHtml +
+      rewardHtml +
+      '<div class="story-actions">' + actionHtml + '</div>' +
+      '</section>' +
+      '</div>';
+  }
+
+  function advanceStory() {
+    if (state.storyProgress >= STORY_CHAPTERS.length) return;
+    const chapter = STORY_CHAPTERS[state.storyProgress];
+    if (!storyObjectiveMet(chapter)) {
+      showToast('剧情任务还没有完成，再钓一会儿吧。', 'info');
+      return;
+    }
+    const finishingAll = state.storyProgress === STORY_CHAPTERS.length - 1;
+    const finishingRod = chapter.reward === 'limitedRod';
+    state.storyProgress += 1;
+    const unlockedRodNow = finishingRod && !state.limitedRodUnlocked;
+    if (unlockedRodNow) {
+      state.limitedRodUnlocked = true;
+      if (scene) scene.setLimitedRod(true);
+      logEvent('完成剧情「湖心旧事」第五章「归潮」，获得限定鱼竿「' + LIMITED_ROD.name + '」', 'reward');
+      playUpgrade();
+      showToast('获得限定鱼竿「' + LIMITED_ROD.name + '」！绿区额外 +' + LIMITED_ROD.greenBonus + '%', 'reward');
+    } else if (finishingAll) {
+      logEvent('读完剧情「湖心旧事」的全部章节', 'reward');
+      showToast('「湖心旧事」全部章节已完成。', 'reward');
+    } else {
+      showToast('剧情推进：' + STORY_CHAPTERS[state.storyProgress].title, 'info');
+    }
+    storySelectedChapter = Math.min(state.storyProgress, STORY_CHAPTERS.length - 1);
+    saveState();
+    refreshUI();
+    renderStory();
+  }
+
+  /* ---------- 鱼类图鉴 ---------- */
+
+  function renderAlmanac() {
+    const rarityRank = { common: 0, uncommon: 1, rare: 2, legendary: 3, mystery: 4 };
+    const fishList = SPECIES.map(function (species, index) {
+      return { species: species, index: index };
+    }).sort(function (a, b) {
+      const rankA = rarityRank[a.species.rarity] === undefined ? 9 : rarityRank[a.species.rarity];
+      const rankB = rarityRank[b.species.rarity] === undefined ? 9 : rarityRank[b.species.rarity];
+      return rankA - rankB || a.index - b.index;
+    }).map(function (item) {
+      return item.species;
+    });
+    const total = SPECIES.length;
+    const discovered = SPECIES.filter(function (species) {
+      return (state.caughtCounts[species.id] || 0) > 0;
+    }).length;
+
+    const cards = fishList.map(function (species) {
+      const rarity = RARITY[species.rarity] || RARITY.common;
+      const caught = state.caughtCounts[species.id] || 0;
+      const chances = SCENES.map(function (sceneCfg) {
+        return { name: sceneCfg.name, chance: U.sceneSpeciesChance(species, sceneCfg.id) };
+      });
+      const locations = chances.filter(function (entry) {
+        return entry.chance > 0;
+      }).map(function (entry) {
+        return entry.name;
+      });
+      const locationText = locations.length ? esc(locations.join('、')) : '尚未开放';
+      const probabilityText = chances.map(function (entry) {
+        return esc(entry.name) + ' ' + percentPoints(entry.chance * 100);
+      }).join(' · ');
+      const unreleased = species.spawn <= 0;
+      return '<article class="almanac-card rarity-' + esc(species.rarity) + (unreleased ? ' is-unreleased' : '') + '" data-species-id="' + esc(species.id) + '">' +
+        '<div class="almanac-head">' +
+        '<div class="fish-thumb">' + fishIconSVG({ species: species }) + '</div>' +
+        '<div class="almanac-title">' +
+        '<div class="fish-title-row"><h3>' + esc(species.name) + '</h3><span class="rarity-tag">' + esc(rarity.label) + '</span></div>' +
+        '<p class="almanac-sub">' + esc(U.formatWeight(species.min)) + '–' + esc(U.formatWeight(species.max)) +
+        ' · 参考售价 ' + U.formatCoins(U.fishValue(species, species.min)) + '–' + U.formatCoins(U.fishValue(species, species.max)) + ' 金币</p>' +
+        '</div>' +
+        '</div>' +
+        '<dl class="almanac-facts">' +
+        '<div class="almanac-fact"><dt>已钓到</dt><dd>' + U.formatCoins(caught) + ' 条</dd></div>' +
+        '<div class="almanac-fact"><dt>在哪里生成</dt><dd>' + locationText + '</dd></div>' +
+        '<div class="almanac-fact"><dt>出现概率</dt><dd>' + probabilityText + '</dd></div>' +
+        '</dl>' +
+        '</article>';
+    }).join('');
+
+    els.almanacBody.innerHTML =
+      '<div class="almanac-summary">' +
+      '<div class="summary-stat"><span>图鉴鱼种</span><strong>' + total + ' 种</strong></div>' +
+      '<div class="summary-stat"><span>已发现</span><strong>' + discovered + ' / ' + total + ' 种</strong></div>' +
+      '<div class="summary-stat"><span>累计上鱼</span><strong>' + U.formatCoins(state.totalCaught) + ' 尾</strong></div>' +
+      '</div>' +
+      '<p class="almanac-note">全部鱼种均已列出；每条鱼的生成场景和出现概率按当前场景的鱼群规则实时计算。</p>' +
+      '<div class="almanac-grid">' + cards + '</div>' +
+      '<p class="shop-note">出现概率按当前场景的鱼群生成规则计算；' + SCENES.map(function (sceneCfg) { return esc(sceneCfg.name); }).join('、') + '分别显示各自概率。</p>';
+  }
+
   /* ---------- 场景 ---------- */
 
   function formatShare(value) {
@@ -1426,6 +2208,67 @@
   }
 
   function scenePreviewSVG(sceneId) {
+    if (sceneId === 'abyss') {
+      return `
+        <svg class="scene-preview-svg" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="sceneAbyssSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#050817"/>
+              <stop offset=".58" stop-color="#111d48"/>
+              <stop offset="1" stop-color="#5d3479"/>
+            </linearGradient>
+            <linearGradient id="sceneAbyssWater" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#173c72"/>
+              <stop offset="1" stop-color="#040a22"/>
+            </linearGradient>
+            <radialGradient id="sceneAbyssHalo" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#e7d9ff" stop-opacity=".72"/>
+              <stop offset="1" stop-color="#8d6cff" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="320" height="94" fill="url(#sceneAbyssSky)"/>
+          <circle cx="248" cy="38" r="52" fill="url(#sceneAbyssHalo)"/>
+          <g fill="#e0d9ff">
+            <circle cx="30" cy="23" r="1.5"/><circle cx="66" cy="48" r="1"/>
+            <circle cx="96" cy="17" r="1.3"/><circle cx="128" cy="54" r="1"/>
+            <circle cx="160" cy="26" r="1.4"/><circle cx="194" cy="14" r="1.1"/>
+            <circle cx="212" cy="60" r="1"/><circle cx="292" cy="64" r="1.2"/>
+            <circle cx="304" cy="20" r="1.1"/><circle cx="264" cy="72" r="1"/>
+            <circle cx="46" cy="66" r=".9"/><circle cx="176" cy="64" r=".9"/>
+          </g>
+          <ellipse cx="248" cy="38" rx="70" ry="20" fill="none" stroke="rgba(178, 148, 255, .28)" stroke-width="2" transform="rotate(-18 248 38)"/>
+          <circle cx="248" cy="38" r="20" fill="#f4eaff"/>
+          <circle cx="240" cy="34" r="4.5" fill="#c9b6ef" opacity=".45"/>
+          <circle cx="255" cy="44" r="5.5" fill="#c9b6ef" opacity=".38"/>
+          <path d="M0 96 48 61 86 86 137 52 180 84 226 64 278 90 320 70V106H0Z" fill="#161d49"/>
+          <path d="M0 102 62 82 112 98 168 76 224 98 278 82 320 96V110H0Z" fill="#0b1130"/>
+          <rect y="94" width="320" height="56" fill="url(#sceneAbyssWater)"/>
+          <g fill="#b8d8ff">
+            <ellipse cx="248" cy="101" rx="27" ry="2.4" opacity=".35"/>
+            <ellipse cx="246" cy="109" rx="18" ry="2" opacity=".25"/>
+            <ellipse cx="250" cy="117" rx="25" ry="2.2" opacity=".16"/>
+            <ellipse cx="246" cy="127" rx="13" ry="1.7" opacity=".12"/>
+          </g>
+          <g transform="translate(50 84)">
+            <ellipse cx="43" cy="25" rx="55" ry="7" fill="#020817" opacity=".38"/>
+            <path d="M0 10Q7 21 23 21H58Q72 21 80 9Z" fill="#26305f" stroke="#0c1230" stroke-width="2"/>
+            <path d="M-2 6H82V11H-2Z" fill="#c7c6ff" opacity=".9"/>
+            <rect x="55" y="-2" width="10" height="9" rx="2" fill="#7f8ec5"/>
+            <path d="M78 -2V-17" stroke="#3f4f96" stroke-width="2"/>
+            <circle cx="78" cy="-20" r="5" fill="#fff1b8"/>
+            <circle cx="78" cy="-20" r="10" fill="#ffe59a" opacity=".2"/>
+            <circle cx="27" cy="-6" r="5" fill="#f2c49b"/>
+            <path d="M21 -1Q27 -6 33 -1L35 10H19Z" fill="#c16bd6"/>
+            <path d="M24 -8Q27 -15 34 -13" stroke="#b9a3ff" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <path d="M34 -19 55 -31" stroke="#a79aee" stroke-width="2"/>
+            <circle cx="102" cy="-4" r="2.6" fill="#f7f3a8" opacity=".8"/>
+            <circle cx="119" cy="22" r="2.2" fill="#b8f4ff" opacity=".7"/>
+            <circle cx="34" cy="41" r="2" fill="#b8f4ff" opacity=".65"/>
+            <circle cx="12" cy="27" r="2.4" fill="#f7f3a8" opacity=".7"/>
+          </g>
+          <path d="M0 96Q44 100 88 96T176 96T264 96T320 96" fill="none" stroke="#bcd9ff" stroke-width="1.5" opacity=".28"/>
+        </svg>`;
+    }
     if (sceneId === 'starlit') {
       return `
         <svg class="scene-preview-svg" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -1565,6 +2408,7 @@
         '<div class="scene-stats">' +
         '<span>稀有 <strong>' + formatShare(stats.rareShare) + '</strong></span>' +
         '<span>传说 <strong>' + formatShare(stats.legendaryShare) + '</strong></span>' +
+        '<span>神秘 <strong>' + formatShare(stats.mysteryShare) + '</strong></span>' +
         '<span>其他 <strong>' + formatShare(stats.otherShare) + '</strong></span>' +
         '</div>' +
         '<p class="scene-boost">' + boostText + '</p>' +
@@ -1575,7 +2419,7 @@
     els.sceneBody.innerHTML =
       '<div class="shop-purse"><span>我的金币</span><strong><svg class="icon" aria-hidden="true"><use href="#icon-coin"></use></svg>' + U.formatCoins(state.coins) + '</strong></div>' +
       '<div class="scene-grid">' + cards + '</div>' +
-      '<p class="shop-note">入场费只在解锁时扣除一次；解锁后可以在已解锁场景之间免费往返。出现占比按各场景的鱼群生成规则计算，星月秘境的鱼体重额外提高到 ×' + (SCENE_BY_ID.starlit.weightBoost || 1) + '。</p>';
+      '<p class="shop-note">入场费只在解锁时扣除一次；解锁后可以在已解锁场景之间免费往返。各场景按自己的稀有度占比生成鱼群；星月秘境的鱼体重额外提高到 ×' + (SCENE_BY_ID.starlit.weightBoost || 1) + '。</p>';
   }
 
   function chooseScene(sceneId) {
@@ -1616,7 +2460,42 @@
     const style = skin.style;
     let back = '';
     let front = '';
-    if (style === 'hood') {
+    let backExtra = '';
+    let bodyDetail = '';
+    let frontExtra = '';
+    if (style === 'dragon') {
+      backExtra = '<circle cx="50" cy="38" r="29" fill="none" stroke="' + C.gem + '" stroke-width="1" opacity=".32"/>' +
+        '<path d="M31 70C18 76 9 87 7 99h20l4-16 7-9Z" fill="' + C.ribbon + '" opacity=".5"/>' +
+        '<path d="M69 70c13 6 22 17 24 29H73l-4-16-7-9Z" fill="' + C.ribbon + '" opacity=".5"/>' +
+        '<path d="M31 76C22 82 16 90 14 99" fill="none" stroke="' + C.crown + '" stroke-width="1" opacity=".8"/>' +
+        '<path d="M69 76c9 6 15 14 17 23" fill="none" stroke="' + C.crown + '" stroke-width="1" opacity=".8"/>';
+      back = '<path d="M35 34C25 47 20 61 22 76c5-9 11-14 18-17Z" fill="' + C.hair + '"/>' +
+        '<path d="M65 34c10 13 15 27 13 42-5-9-11-14-18-17Z" fill="' + C.hair + '"/>' +
+        '<path d="M38 38C30 49 26 61 27 73" fill="none" stroke="' + C.gem + '" stroke-width="1" opacity=".55"/>' +
+        '<path d="M62 38c8 11 12 23 11 35" fill="none" stroke="' + C.gem + '" stroke-width="1" opacity=".55"/>' +
+        '<ellipse cx="46" cy="39" rx="15" ry="11" fill="' + C.hair + '"/>';
+      front = '<path d="M39 31C33 20 35 10 47 4c-2 7-1 15 4 23Z" fill="' + C.crown + '" stroke="' + C.crownStroke + '" stroke-width="1.2"/>' +
+        '<path d="M61 31c6-11 4-21-8-27 2 7 1 15-4 23Z" fill="' + C.crown + '" stroke="' + C.crownStroke + '" stroke-width="1.2"/>' +
+        '<path d="M33 35 31 25l8 5 11-9 11 9 8-5-2 10Q50 29 33 35Z" fill="' + C.crown + '" stroke="' + C.crownStroke + '" stroke-width="1.2"/>' +
+        '<circle cx="50" cy="31" r="2.6" fill="' + C.gem + '"/>' +
+        '<circle cx="34" cy="47" r="1.5" fill="' + C.gem + '"/><circle cx="66" cy="47" r="1.5" fill="' + C.gem + '"/>';
+      bodyDetail = '<path d="M28 84Q50 93 72 84" fill="none" stroke="' + C.crown + '" stroke-width="1.2" opacity=".9"/>' +
+        '<path d="M30 80Q50 88 70 80" fill="none" stroke="' + C.crown + '" stroke-width=".7" opacity=".7"/>' +
+        '<g stroke="' + C.crownStroke + '" stroke-width=".8">' +
+        '<path d="M29 78c4-5 10-6 15-2l-2 6c-4-2-8-2-11 0Z" fill="' + C.scale + '"/>' +
+        '<path d="M71 78c-4-5-10-6-15-2l2 6c4-2 8-2 11 0Z" fill="' + C.scale + '"/>' +
+        '</g>' +
+        '<path d="M50 78l3.5 4-3.5 4-3.5-4Z" fill="' + C.gem + '" stroke="' + C.crownStroke + '" stroke-width=".8"/>' +
+        '<circle cx="40" cy="88" r="1" fill="' + C.gem + '"/><circle cx="50" cy="90" r="1.2" fill="' + C.crown + '"/><circle cx="60" cy="88" r="1" fill="' + C.gem + '"/>' +
+        '<g fill="none" stroke="' + C.gem + '" stroke-width=".75" opacity=".85">' +
+        '<path d="M39 87q3 3 6 0M44 90q3 3 6 0M49 87q3 3 6 0M54 90q3 3 6 0"/>' +
+        '</g>';
+      frontExtra = '<path d="M22 36l1.6 4.2 4.2 1.6-4.2 1.6-1.6 4.2-1.6-4.2-4.2-1.6 4.2-1.6Z" fill="' + C.gem + '"/>' +
+        '<path d="M79 27l1.2 3.2 3.2 1.2-3.2 1.2-1.2 3.2-1.2-3.2-3.2-1.2 3.2-1.2Z" fill="' + C.crown + '"/>' +
+        '<path d="M76 63l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1Z" fill="' + C.ribbon + '"/>' +
+        '<circle cx="86" cy="44" r="4.5" fill="' + C.gem + '" opacity=".9"/>' +
+        '<circle cx="86" cy="44" r="7.5" fill="none" stroke="' + C.crown + '" stroke-width="1" opacity=".7"/>';
+    } else if (style === 'hood') {
       back = '<ellipse cx="49" cy="43" rx="23" ry="24" fill="' + C.hat + '" stroke="' + C.hatStroke + '" stroke-width="2"/>';
       front = '<path d="M28 48C28 34 37 25 50 25c12 0 21 9 21 22" fill="none" stroke="' + C.hatBand + '" stroke-width="6" stroke-linecap="round"/>';
     } else {
@@ -1647,6 +2526,7 @@
     const halo = skin.glow ? '<circle cx="50" cy="46" r="41" fill="' + skin.glow + '" opacity=".16"/>' : '';
     return '<svg class="skin-preview-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
       halo +
+      backExtra +
       '<ellipse cx="50" cy="94" rx="31" ry="5.5" fill="rgba(23,67,76,.12)"/>' +
       '<g stroke="' + C.outline + '" stroke-width="1.4" stroke-linejoin="round">' +
       '<path d="M28 98V82c0-8 6-14 14-15h16c8 1 14 7 14 15v16Z" fill="' + C.shirt + '"/>' +
@@ -1655,6 +2535,7 @@
       '<rect x="39" y="64" width="22" height="8" rx="4" fill="' + C.scarf + '"/>' +
       '<path d="M41 70q-8 8-4 18l6-4q-2-7 7-11Z" fill="' + C.scarf + '"/>' +
       '</g>' +
+      bodyDetail +
       back +
       '<ellipse cx="50" cy="44" rx="16" ry="17" fill="' + C.skin + '"/>' +
       '<ellipse cx="34" cy="46" rx="3.2" ry="4" fill="' + C.skin + '"/>' +
@@ -1662,6 +2543,36 @@
       '<path d="M46 51q5 5 10 0" fill="none" stroke="#9e5b3f" stroke-width="1.8" stroke-linecap="round"/>' +
       '<circle cx="62" cy="50" r="2.6" fill="rgba(232,115,87,.28)"/>' +
       front +
+      frontExtra +
+      '</svg>';
+  }
+
+  function characterPixelPreviewSVG(skin) {
+    const sprite = D.helpers.characterPixelSprite(skin);
+    const C = skin.colors;
+    const scale = 2.5;
+    const offsetX = (100 - sprite.width * scale) / 2;
+    const offsetY = (100 - sprite.height * scale) / 2;
+    const rects = sprite.body.concat(sprite.arm).map(function (rect) {
+      return '<rect x="' + rect.x + '" y="' + rect.y + '" width="' + rect.w + '" height="' + rect.h + '" fill="' + rect.color + '"' +
+        (rect.opacity !== 1 ? ' opacity="' + rect.opacity + '"' : '') + '/>';
+    }).join('');
+    const halo = skin.glow ? '<circle cx="50" cy="44" r="40" fill="' + skin.glow + '" opacity=".16"/>' : '';
+    let extras = '';
+    if (skin.style === 'dragon') {
+      extras = '<circle cx="83" cy="33" r="4" fill="' + C.gem + '" opacity=".9"/>' +
+        '<circle cx="83" cy="33" r="7" fill="none" stroke="' + C.crown + '" stroke-width="1" opacity=".75"/>';
+    } else if (skin.style === 'crescent') {
+      extras = '<g fill="' + C.star + '" opacity=".9">' +
+        '<path d="M83 24l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>' +
+        '<path d="M17 14l1.4 3.5 3.5 1.4-3.5 1.4L17 24l-1.4-3.7-3.5-1.4 3.5-1.4Z"/>' +
+        '</g>';
+    }
+    return '<svg class="skin-preview-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+      halo +
+      '<ellipse cx="47" cy="92" rx="25" ry="4" fill="rgba(23,67,76,.12)"/>' +
+      '<g transform="translate(' + offsetX + ' ' + offsetY + ') scale(' + scale + ')" shape-rendering="crispEdges">' + rects + '</g>' +
+      extras +
       '</svg>';
   }
 
@@ -1670,6 +2581,33 @@
     const style = skin.style;
     const glow = skin.glow ? '<circle cx="66" cy="46" r="50" fill="' + skin.glow + '" opacity=".14"/>' : '';
     let content = '';
+    if (style === 'oakboat') {
+      return '<svg class="skin-preview-svg" viewBox="0 0 132 88" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+        '<g shape-rendering="crispEdges">' +
+        '<rect x="18" y="73" width="96" height="5" fill="rgba(23,67,76,.10)"/>' +
+        '<rect x="10" y="38" width="112" height="27" fill="' + C.hullStroke + '"/>' +
+        '<rect x="14" y="44" width="104" height="19" fill="' + C.hullTop + '"/>' +
+        '<rect x="18" y="51" width="96" height="7" fill="' + C.hullMid + '"/>' +
+        '<rect x="28" y="59" width="80" height="8" fill="' + C.hullBottom + '"/>' +
+        '<rect x="7" y="34" width="118" height="7" fill="' + C.rim + '"/>' +
+        '<rect x="26" y="39" width="80" height="5" fill="' + C.inner + '"/>' +
+        '<rect x="7" y="27" width="14" height="7" fill="' + C.hullStroke + '"/>' +
+        '<rect x="111" y="27" width="14" height="7" fill="' + C.hullStroke + '"/>' +
+        '<rect x="9" y="29" width="10" height="5" fill="' + C.hullTop + '"/>' +
+        '<rect x="113" y="29" width="10" height="5" fill="' + C.hullTop + '"/>' +
+        '<g fill="' + C.plank + '">' +
+        '<rect x="30" y="44" width="2" height="20"/>' +
+        '<rect x="58" y="44" width="2" height="20"/>' +
+        '<rect x="86" y="44" width="2" height="20"/>' +
+        '<rect x="14" y="51" width="104" height="2"/>' +
+        '<rect x="22" y="59" width="88" height="2"/>' +
+        '</g>' +
+        '<rect x="14" y="41" width="34" height="2" fill="' + C.highlight + '"/>' +
+        '<rect x="14" y="47" width="18" height="2" fill="' + C.highlight + '" opacity=".7"/>' +
+        '</g>' +
+        '<path d="M6 79q18 5 36 0t36 0 36 0 12 0" fill="none" stroke="#a9d7dd" stroke-width="2" opacity=".65"/>' +
+        '</svg>';
+    }
     if (style === 'bamboo') {
       content = '<g stroke-linejoin="round">' +
         '<rect x="12" y="42" width="108" height="12" rx="6" fill="' + C.hullTop + '" stroke="' + C.hullStroke + '" stroke-width="1.5"/>' +
@@ -1712,12 +2650,29 @@
           '<path d="M96 52l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z" fill="' + C.accent + '"/>' +
           '<path d="M116 32A9 9 0 1 0 110 16" fill="none" stroke="' + C.accent + '" stroke-width="3" stroke-linecap="round"/>';
       }
+      if (style === 'dragon') {
+        content += '<g fill="none" stroke="' + C.scale + '" stroke-width="1" opacity=".82">' +
+          '<path d="M28 59q5 4 10 0M43 60q5 4 10 0M58 61q5 4 10 0M73 60q5 4 10 0M88 58q5 4 10 0"/>' +
+          '</g>' +
+          '<path d="M20 56Q50 65 82 63T112 53" fill="none" stroke="' + C.accent + '" stroke-width="2" opacity=".88"/>' +
+          '<path d="M14 50C6 44 2 47 0 53c5 1 8 4 10 8-4 0-7 2-9 5 6 1 10 0 14-4Z" fill="' + C.scale + '" stroke="' + C.hullStroke + '" stroke-width="1.2"/>' +
+          '<path d="M96 51C102 44 104 38 104 31l7 1c2 8-2 15-8 21Z" fill="' + C.hullMid + '" stroke="' + C.hullStroke + '" stroke-width="1.5"/>' +
+          '<path d="M104 29c3-8 11-13 19-12 4 1 6 4 6 8 0 4-3 7-7 9-4 2-9 2-13 0l-5 5Z" fill="' + C.rim + '" stroke="' + C.rimStroke + '" stroke-width="1.4"/>' +
+          '<path d="M108 20c-7-6-14-8-20-6 4 3 7 6 8 11" fill="none" stroke="' + C.accent + '" stroke-width="2.2" stroke-linecap="round"/>' +
+          '<path d="M116 17c-3-8-9-12-15-13 2 5 3 9 2 14" fill="none" stroke="' + C.accent + '" stroke-width="2.2" stroke-linecap="round"/>' +
+          '<circle cx="121" cy="23" r="2.1" fill="' + C.gem + '"/>' +
+          '<circle cx="121.7" cy="23" r=".8" fill="#062737"/>' +
+          '<path d="M128 27c6-2 9-5 11-9M127 30c5 2 8 5 9 9" fill="none" stroke="' + C.accent + '" stroke-width="1" stroke-linecap="round"/>' +
+          '<circle cx="112" cy="8" r="6" fill="' + C.lantern + '" stroke="' + C.lanternStroke + '" stroke-width="1.2"/>' +
+          '<path d="M37 49l1.4 3.7 3.7 1.4-3.7 1.4-1.4 3.7-1.4-3.7-3.7-1.4 3.7-1.4Z" fill="' + C.accent + '"/>' +
+          '<path d="M80 47l1 2.8 2.8 1-2.8 1-1 2.8-1-2.8-2.8-1 2.8-1Z" fill="' + C.detail + '"/>';
+      }
       if (style === 'crimson' || style === 'moon') {
         content += '<path d="M104 44V29Q104 18 116 18" fill="none" stroke="' + C.rimStroke + '" stroke-width="2" stroke-linecap="round"/>' +
           '<path d="M116 18V25" stroke="' + C.rimStroke + '" stroke-width="1.4"/>' +
           '<ellipse cx="116" cy="32" rx="6" ry="8" fill="' + C.lantern + '" stroke="' + C.lanternStroke + '" stroke-width="1.4"/>' +
           '<path d="M116 40V47" stroke="' + C.accent + '" stroke-width="2" stroke-linecap="round"/>';
-      } else {
+      } else if (style !== 'dragon') {
         content += '<path d="M110 44V28" stroke="' + C.hullStroke + '" stroke-width="2" stroke-linecap="round"/>' +
           '<ellipse cx="110" cy="24" rx="5" ry="7" fill="' + C.lantern + '" stroke="' + C.lanternStroke + '" stroke-width="1.3"/>';
       }
@@ -1730,38 +2685,63 @@
       '</svg>';
   }
 
+  function secretSkinUnlocked(skin) {
+    if (!skin || skin.hidden !== true) return false;
+    if (skin.secret === 'minecraft') return state.minecraftSkinsUnlocked === true;
+    return state.hiddenSkinsUnlocked === true;
+  }
+
   function renderSkin(focusKey) {
     const skinCard = els.modalSkin.querySelector('.modal-card');
     const savedScroll = focusKey && skinCard ? skinCard.scrollTop : 0;
+    const characterHiddenCount = CHARACTER_SKINS.filter(function (skin) {
+      return skin.hidden === true;
+    }).length;
+    const boatHiddenCount = BOAT_SKINS.filter(function (skin) {
+      return skin.hidden === true;
+    }).length;
+    const characterLotteryCount = CHARACTER_SKINS.filter(function (skin) {
+      return skin.lottery === true;
+    }).length;
+    const boatLotteryCount = BOAT_SKINS.filter(function (skin) {
+      return skin.lottery === true;
+    }).length;
 
     function skinSection(title, hint, kind, list, selectedId) {
       const cards = list.map(function (skin) {
         const isHidden = skin.hidden === true;
-        const locked = isHidden && !state.hiddenSkinsUnlocked;
+        const isLottery = skin.lottery === true;
         const ownedList = kind === 'character' ? state.ownedCharacterSkins : state.ownedBoatSkins;
-        const owned = isHidden ? state.hiddenSkinsUnlocked : ownedList.indexOf(skin.id) !== -1;
+        const hiddenUnlocked = isHidden ? secretSkinUnlocked(skin) : false;
+        const owned = isHidden ? hiddenUnlocked : ownedList.indexOf(skin.id) !== -1;
+        const locked = (isHidden && !hiddenUnlocked) || (isLottery && !owned);
         const selected = skin.id === selectedId;
         const price = Math.max(0, Number(skin.price) || 0);
-        const buying = !isHidden && !owned;
+        const buying = !isHidden && !isLottery && !owned;
         const affordable = state.coins >= price;
-        const preview = locked
+        const preview = locked && isHidden
           ? '<div class="skin-lock-art"><svg class="icon" aria-hidden="true"><use href="#icon-lock"></use></svg><span>彩蛋解锁</span></div>'
-          : (kind === 'character' ? characterSkinPreviewSVG(skin) : boatSkinPreviewSVG(skin));
+          : (kind === 'character' ? characterPixelPreviewSVG(skin) : boatSkinPreviewSVG(skin));
         let label;
-        if (locked) label = '未解锁';
+        if (locked) label = isLottery ? '抽奖限定' : '未解锁';
         else if (selected) label = '使用中';
         else if (owned) label = '换上';
         else if (price > 0) label = '购买 · ' + U.formatCoins(price) + ' 金币';
         else label = '领取';
         const attr = locked || selected ? '' : (kind === 'character' ? ' data-character-skin="' + skin.id + '"' : ' data-boat-skin="' + skin.id + '"');
         const buttonClass = 'skin-select-btn' + (buying ? ' is-buy' : '') + (buying && !affordable ? ' is-short' : '');
-        const displayName = locked ? '？？？' : esc(skin.name);
-        const displayDesc = locked ? '触发湖畔的神秘彩蛋后解锁。' : esc(skin.desc);
+        const displayName = locked && isHidden ? '？？？' : esc(skin.name);
+        const displayDesc = locked && isHidden
+          ? esc(skin.hint || '触发对应彩蛋后解锁。')
+          : (locked && isLottery ? '抽奖限定高级皮肤，需要在「幸运抽奖」中抽中。' : esc(skin.desc));
+        const badge = isHidden
+          ? '<span class="skin-hidden-badge">' + (skin.secret === 'minecraft' ? '方块' : '隐藏') + '</span>'
+          : (isLottery ? '<span class="skin-lottery-badge">抽奖限定</span>' : '');
         return '<article class="skin-card' + (selected ? ' is-selected' : '') + (locked ? ' is-locked' : '') +
-          (isHidden ? ' is-hidden' : '') + (buying ? ' is-unowned' : '') + '" data-skin-key="' + kind + '-' + skin.id + '" tabindex="-1">' +
+          (isHidden ? ' is-hidden' : '') + (isLottery ? ' is-lottery' : '') + (buying ? ' is-unowned' : '') + '" data-skin-key="' + kind + '-' + skin.id + '" tabindex="-1">' +
           '<div class="skin-thumb' + (locked ? ' is-locked' : '') + '">' + preview + '</div>' +
           '<div class="skin-title-row"><h4>' + displayName + '</h4>' +
-          (isHidden ? '<span class="skin-hidden-badge">隐藏</span>' : '') + '</div>' +
+          badge + '</div>' +
           '<p class="skin-desc">' + displayDesc + '</p>' +
           '<button class="' + buttonClass + '" type="button"' + attr +
           ' aria-label="' + label + ' ' + displayName + '"' + (locked || selected ? ' disabled' : '') + '>' + label + '</button>' +
@@ -1775,10 +2755,10 @@
 
     els.skinBody.innerHTML =
       '<div class="shop-purse"><span>我的金币</span><strong><svg class="icon" aria-hidden="true"><use href="#icon-coin"></use></svg>' + U.formatCoins(state.coins) + '</strong></div>' +
-      '<p class="skin-intro">皮肤只改变外观，不影响钓鱼属性。初始皮肤免费拥有；其余普通皮肤用金币购买一次即可永久拥有，之后可以随时免费切换。隐藏皮肤需要先触发湖畔的神秘彩蛋。</p>' +
-      skinSection('人物皮肤', '5 套常驻皮肤 + 1 套隐藏皮肤', 'character', CHARACTER_SKINS, state.characterSkin) +
-      skinSection('小船皮肤', '5 套常驻皮肤 + 1 套隐藏皮肤', 'boat', BOAT_SKINS, state.boatSkin) +
-      '<p class="shop-note">普通皮肤购买一次后永久拥有；隐藏皮肤由人物与船各一套组成，触发彩蛋后会同时解锁并自动换上。</p>';
+      '<p class="skin-intro">皮肤只改变外观，不影响钓鱼属性。初始皮肤免费拥有；其余普通皮肤用金币购买一次即可永久拥有，之后可以随时免费切换。隐藏皮肤需要先触发对应的彩蛋，抽奖限定皮肤则需要在「幸运抽奖」中抽中。</p>' +
+      skinSection('人物皮肤', '5 套常驻 + ' + characterHiddenCount + ' 套隐藏 + ' + characterLotteryCount + ' 套抽奖限定', 'character', CHARACTER_SKINS, state.characterSkin) +
+      skinSection('小船皮肤', '5 套常驻 + ' + boatHiddenCount + ' 套隐藏 + ' + boatLotteryCount + ' 套抽奖限定', 'boat', BOAT_SKINS, state.boatSkin) +
+      '<p class="shop-note">普通皮肤购买一次后永久拥有；隐藏皮肤分成两组，每组由人物与小船各一套组成，触发对应彩蛋后会同时解锁并自动换上；同时装备「史蒂夫」和「橡木船」时，湖面鱼竿会变成《我的世界》鱼竿。抽奖限定皮肤不能直接用金币购买。</p>';
     if (skinCard) skinCard.scrollTop = savedScroll;
 
     if (focusKey) {
@@ -1796,10 +2776,14 @@
       return item.id === skinId;
     });
     if (!skin) return;
-    if (skin.hidden && !state.hiddenSkinsUnlocked) return;
+    if (skin.hidden && !secretSkinUnlocked(skin)) return;
+    const ownedList = kind === 'character' ? state.ownedCharacterSkins : state.ownedBoatSkins;
+    if (skin.lottery && ownedList.indexOf(skin.id) === -1) {
+      showToast('「' + skin.name + '」是抽奖限定皮肤，需要先在「幸运抽奖」中抽中。', 'info');
+      return;
+    }
     let purchased = false;
-    if (!skin.hidden) {
-      const ownedList = kind === 'character' ? state.ownedCharacterSkins : state.ownedBoatSkins;
+    if (!skin.hidden && !skin.lottery) {
       if (ownedList.indexOf(skin.id) === -1) {
         const price = Math.max(0, Number(skin.price) || 0);
         if (state.coins < price) {
@@ -1837,24 +2821,44 @@
     const steps = [
       {
         title: '抛竿与鱼饵',
-        html: '每次抛竿消耗 <strong>1 个鱼饵</strong>。鱼饵等级越高，咬钩概率越高（65% → 96%），鱼儿咬钩也更快。鱼饵用完后可以在商店购买补给包。'
+        html: '每次抛竿消耗 <strong>1 个鱼饵</strong>。鱼饵等级越高，咬钩概率越高（65% → 98%，其中 1–5 级效果为旧版的一半），鱼儿咬钩也更快。鱼饵用完后可以在商店购买补给包。'
       },
       {
         title: '提竿时机',
         html: '浮漂下沉、出现「咬钩了」提示后，在 <strong>2.8 秒</strong> 倒计时内点击「提竿」、湖面或按空格键。慢一步鱼儿就会吐钩溜走，鱼饵不会返还。'
       },
       {
+        title: '鱼情雷达',
+        html: '右侧「鱼情雷达」可以在 <strong>10–20 尾</strong>之间调整湖中鱼群数量，设置会自动保存。绿、黄、红扇区在鱼竿、鱼线的基础上，还会按鱼的稀有度修正：稀有度越高，绿区越小，黄区与红区越大。未出竿时按当前鱼群平均显示，出竿后按目标鱼显示；鱼的重量会参与黄区成功率与红线断线率。'
+      },
+      {
         title: '搏鱼转盘',
         html: '点击「转动转盘」让转盘转起来，再点击「停止！」定格。转盘上的红、绿、黄扇区按当前概率比例分配，指针最终落入哪个扇区，就由哪个扇区决定结果。<strong>绿区</strong>：必定上鱼；<strong>黄区</strong>：可能上鱼，成功率由鱼的大小决定，鱼越重越难；<strong>红区</strong>：鱼儿挣脱，并且可能绷断鱼线。断线需要支付维修费（10 + 鱼线等级 × 8 金币），金币不足时渔具店会免单。',
-        formula: ['绿区 = 30% + 鱼竿加成 + 鱼线加成', '黄区成功率 = 95% − 6% × 鱼重(kg)（12%–93%）', '红线断线率 = 14% + 3.5% × 鱼重(kg) − 3.5% × (鱼线等级−1)（5%–62%）']
+        formula: ['绿区 = 30% + 鱼竿加成 + 鱼线加成 + 稀有度修正', '黄区 = 20% + 稀有度修正', '黄区成功率 = 95% − 6% × 鱼重(kg)（12%–93%）', '红线断线率 = 14% + 3.5% × 鱼重(kg) − 鱼线断线减免（Lv.1 0% → Lv.10 15.75%）（5%–62%）']
       },
       {
         title: '仓库与商店',
-        html: '钓到的鱼会先进入仓库，可以单条出售或全部出售换取金币。商店里可以升级鱼竿、鱼线 / 鱼钩和鱼饵，各 <strong>5 级</strong>：鱼竿和鱼线提高转盘绿区比例，鱼线还会降低断线风险。湖里还栖息着金鳟、金背鳜、白玉鲟和传说中的湖皇鲟等高价值鱼，它们出现机率低、体型大，能卖出更多金币。'
+        html: '钓到的鱼会先进入仓库，可以单条出售或全部出售换取金币。商店里可以升级鱼竿、鱼线 / 鱼钩和鱼饵，各 <strong>10 级</strong>；1–5 级效果是旧版的一半，6–10 级继续提升。鱼竿和鱼线提高转盘绿区比例，鱼线还会降低断线风险。湖里还栖息着金鳟、金背鳜、白玉鲟和传说中的湖皇鲟等高价值鱼，它们出现机率低、体型大，能卖出更多金币。'
       },
       {
         title: '场景与皮肤',
-        html: '顶部的「场景」可以切换垂钓地点。「星月秘境」的入场费为 <strong>300 金币</strong>，只需支付一次，解锁后可以随时免费往返；在那里，稀有鱼出现占比提升到 <strong>40%</strong>、传说鱼 <strong>10%</strong>，鱼群体重也提高到 ×1.35。「皮肤」里初始皮肤免费拥有，人物与小船各有 5 套常驻皮肤，其余普通皮肤需要用金币购买一次；皮肤只改变外观，不影响属性。湖畔还藏着一个与音量键有关的小彩蛋……'
+        html: '顶部的「场景」可以切换垂钓地点。「星月秘境」的入场费为 <strong>2000 金币</strong>，稀有鱼 40%、传说鱼 10%，鱼群体重 ×1.35；「星渊神域」的入场费为 <strong>10000 金币</strong>，稀有鱼 50%、传说鱼 20%、神秘鱼 5%，鱼群体重 ×2。两者都只需支付一次，解锁后可随时免费往返。「皮肤」里初始皮肤免费拥有，人物与小船各有 5 套常驻、2 套彩蛋隐藏皮肤，另有 3 套抽奖限定高级皮肤；其余普通皮肤需要用金币购买一次。皮肤只改变外观，不影响属性。湖畔还藏着两个小彩蛋：一个与音量键有关，另一个与鱼群数量滑块有关；同时装备方块组的人物与小船时，鱼竿会换成《我的世界》鱼竿外观。'
+      },
+      {
+        title: '幸运抽奖',
+        html: '顶部的「抽奖」里共有 <strong>8 件奖品</strong>：高级人物皮肤「沧溟龙女」「赤霄龙女」、高级小船皮肤「琉璃龙舟」，以及 3 份金币红包和 2 份鱼饵补给。抽奖不放回，第 1 抽只需要 <strong>50 金币</strong>，之后每次翻倍（100 / 200 / 400 / 800 / 1600 / 3200 / 6400），八件抽完本轮结束。抽中高级皮肤会自动换上，也可以在「皮肤」里自由切换。'
+      },
+      {
+        title: '剧情模式',
+        html: '舞台右上方的「剧情」会开启「湖心旧事」。跟随老渔夫阿澜完成八章故事：前五章修复古竿，完成第五章即可获得限定鱼竿「星汐古竿」；后续章节继续追寻星潮，完成传说鱼与星渊神域任务，读完终章「湖心的下一封信」。限定鱼竿会自动装备，绿区额外 <strong>+4%</strong>，并且会随常规鱼竿的等级继续成长。'
+      },
+      {
+        title: '鱼类图鉴',
+        html: '顶部的「图鉴」会显示全部 19 种鱼，包括只在「星渊神域」出现的 <strong>神秘级鱼</strong>。每条鱼下方都会显示已钓到几条、在哪里生成，以及在每个场景中的出现概率。'
+      },
+      {
+        title: '成就',
+        html: '顶部的「成就」会记录四类目标：累计上鱼 <strong>1 / 5 / 10 / 30 / 50 / 100 条</strong>；钓上普通、少见、稀有、传说、神秘各稀有度的鱼；拥有高于 <strong>50,000 金币</strong>；以及把鱼竿、鱼线 / 鱼钩和鱼饵全部升到 <strong>10 级</strong>。达成的成就会自动记录并永久保留，已经解锁的成就不会因为之后花费金币而失效。'
       },
       {
         title: '每日签到',
@@ -1889,7 +2893,7 @@
   }
 
   function resetSave() {
-    if (!window.confirm('确定要清空全部存档吗？金币、装备、鱼饵、仓库和手记都会回到初始状态。')) return;
+    if (!window.confirm('确定要清空全部存档吗？金币、装备、鱼饵、仓库、图鉴、抽奖记录、成就、剧情进度和手记都会回到初始状态。')) return;
     try {
       window.localStorage.removeItem(SAVE_KEY);
     } catch (error) {
@@ -2147,7 +3151,7 @@
       refreshUI();
       return;
     }
-    const shares = U.wheelShares(state.rodLvl, state.lineLvl);
+    const shares = U.wheelShares(state.rodLvl, state.lineLvl, fish.species.rarity, currentRodBonus());
     round = {
       fish: fish,
       shares: shares,
@@ -2179,6 +3183,11 @@
     const fish = round.fish;
     const species = fish.species;
     const rarity = RARITY[species.rarity] || RARITY.common;
+    const greenMod = rarity.wheelGreen || 0;
+    const yellowMod = rarity.wheelYellow || 0;
+    const rarityChip = (greenMod || yellowMod)
+      ? '<span class="info-chip">稀有度修正 <strong>绿 ' + (greenMod > 0 ? '+' : '') + greenMod + '% / 黄 ' + (yellowMod > 0 ? '+' : '') + yellowMod + '%</strong></span>'
+      : '';
     els.fightFish.className = 'fight-fish rarity-' + species.rarity;
     els.fightFish.innerHTML =
       '<div class="fish-thumb">' + fishIconSVG(fish) + '</div>' +
@@ -2189,7 +3198,8 @@
     els.fightInfo.innerHTML =
       '<span class="info-chip' + (round.yellowChance < 0.42 ? ' warn' : '') + '">黄区成功率 <strong>' + U.percent(round.yellowChance) + '</strong></span>' +
       '<span class="info-chip' + (round.redSnapChance > 0.34 ? ' warn' : '') + '">红区断线风险 <strong>' + U.percent(round.redSnapChance) + '</strong></span>' +
-      '<span class="info-chip">绿区概率 <strong>' + round.shares.green + '%</strong></span>';
+      '<span class="info-chip">绿区概率 <strong>' + round.shares.green + '%</strong></span>' +
+      rarityChip;
     els.fightActions.hidden = false;
     els.fightResult.hidden = true;
     els.fightResult.innerHTML = '';
@@ -2256,6 +3266,8 @@
     };
     state.warehouse.unshift(item);
     state.totalCaught += 1;
+    if (!state.caughtCounts) state.caughtCounts = {};
+    state.caughtCounts[species.id] = (state.caughtCounts[species.id] || 0) + 1;
     if (!state.biggest || item.weight > state.biggest.weight) {
       state.biggest = {
         speciesId: item.speciesId,
@@ -2401,6 +3413,45 @@
 
   /* ---------- 事件 ---------- */
 
+  function resetFishCountEgg() {
+    fishCountEgg.seeded = false;
+    fishCountEgg.last = null;
+    fishCountEgg.low = 0;
+    fishCountEgg.high = 0;
+  }
+
+  function fishCountEndpoint(value) {
+    if (value === CFG.FISH_COUNT_MIN) return 'low';
+    if (value === CFG.FISH_COUNT_MAX) return 'high';
+    return null;
+  }
+
+  function addFishCountEggEndpoint(endpoint) {
+    if (!endpoint || fishCountEgg.last === endpoint) return;
+    fishCountEgg.last = endpoint;
+    if (endpoint === 'low') fishCountEgg.low += 1;
+    else fishCountEgg.high += 1;
+  }
+
+  function trackFishCountEgg(previousCount, nextCount) {
+    if (state.minecraftSkinsUnlocked) return false;
+    const now = performance.now();
+    if (fishCountEgg.lastAt && now - fishCountEgg.lastAt > FISH_COUNT_EGG_WINDOW) {
+      resetFishCountEgg();
+    }
+    fishCountEgg.lastAt = now;
+    if (!fishCountEgg.seeded) {
+      fishCountEgg.seeded = true;
+      addFishCountEggEndpoint(fishCountEndpoint(previousCount));
+    }
+    addFishCountEggEndpoint(fishCountEndpoint(nextCount));
+    if (fishCountEgg.low >= FISH_COUNT_EGG_TARGET && fishCountEgg.high >= FISH_COUNT_EGG_TARGET) {
+      resetFishCountEgg();
+      return true;
+    }
+    return false;
+  }
+
   function trackSoundEgg(wasOn, isOn) {
     const now = performance.now();
     if (now - soundEgg.lastAt > 6000) {
@@ -2427,13 +3478,23 @@
     return false;
   }
 
+  function burstStage() {
+    if (!els.stageCard) return;
+    els.stageCard.classList.remove('egg-burst');
+    void els.stageCard.offsetWidth;
+    els.stageCard.classList.add('egg-burst');
+    window.setTimeout(function () {
+      els.stageCard.classList.remove('egg-burst');
+    }, 1500);
+  }
+
   function unlockHiddenSkins() {
     if (state.hiddenSkinsUnlocked) return;
     const hiddenCharacter = CHARACTER_SKINS.find(function (skin) {
-      return skin.hidden;
+      return skin.hidden && skin.secret === 'audio';
     }) || CHARACTER_SKINS[0];
     const hiddenBoat = BOAT_SKINS.find(function (skin) {
-      return skin.hidden;
+      return skin.hidden && skin.secret === 'audio';
     }) || BOAT_SKINS[0];
     state.hiddenSkinsUnlocked = true;
     state.characterSkin = hiddenCharacter.id;
@@ -2452,14 +3513,32 @@
       if (toast.textContent.indexOf('音效已') !== -1) toast.remove();
     });
     showToast('彩蛋触发！解锁隐藏皮肤「' + hiddenCharacter.name + '」和「' + hiddenBoat.name + '」', 'reward');
-    if (els.stageCard) {
-      els.stageCard.classList.remove('egg-burst');
-      void els.stageCard.offsetWidth;
-      els.stageCard.classList.add('egg-burst');
-      window.setTimeout(function () {
-        els.stageCard.classList.remove('egg-burst');
-      }, 1500);
+    burstStage();
+  }
+
+  function unlockMinecraftSkins() {
+    if (state.minecraftSkinsUnlocked) return;
+    const minecraftCharacter = CHARACTER_SKINS.find(function (skin) {
+      return skin.hidden && skin.secret === 'minecraft';
+    }) || CHARACTER_SKINS[0];
+    const minecraftBoat = BOAT_SKINS.find(function (skin) {
+      return skin.hidden && skin.secret === 'minecraft';
+    }) || BOAT_SKINS[0];
+    state.minecraftSkinsUnlocked = true;
+    state.characterSkin = minecraftCharacter.id;
+    state.boatSkin = minecraftBoat.id;
+    saveState();
+    if (scene) {
+      scene.setSkins(state.characterSkin, state.boatSkin);
+      scene.addSparkles(0.17, 0.31, '#c99b62');
+      scene.addSparkles(0.2, 0.33, '#7fe4ff');
     }
+    logEvent('触发方块彩蛋，获得人物皮肤「' + minecraftCharacter.name + '」和小船皮肤「' + minecraftBoat.name + '」', 'upgrade');
+    refreshUI();
+    if (activeModal && activeModal.name === 'skin') renderSkin();
+    playEasterEgg();
+    showToast('方块彩蛋触发！获得「' + minecraftCharacter.name + '」与「' + minecraftBoat.name + '」；同时装备时会换上《我的世界》鱼竿。', 'reward');
+    burstStage();
   }
 
   function toggleSound() {
@@ -2575,6 +3654,29 @@
       return;
     }
 
+    if (target.closest('[data-lottery-draw]') && activeModal && activeModal.name === 'lottery') {
+      event.preventDefault();
+      runLottery();
+      return;
+    }
+
+    const storyChapterButton = target.closest('[data-story-chapter]');
+    if (storyChapterButton && activeModal && activeModal.name === 'story') {
+      event.preventDefault();
+      const index = Number(storyChapterButton.getAttribute('data-story-chapter'));
+      if (Number.isInteger(index) && index >= 0 && index < STORY_CHAPTERS.length && index <= state.storyProgress) {
+        storySelectedChapter = index;
+        renderStory();
+      }
+      return;
+    }
+
+    if (target.closest('[data-story-next]') && activeModal && activeModal.name === 'story') {
+      event.preventDefault();
+      advanceStory();
+      return;
+    }
+
     const sceneButton = target.closest('[data-scene-id]');
     if (sceneButton && activeModal && activeModal.name === 'scene') {
       event.preventDefault();
@@ -2612,11 +3714,23 @@
     els.checkinBtn.addEventListener('click', function () { openModal('checkin'); });
     els.warehouseBtn.addEventListener('click', function () { openModal('warehouse'); });
     els.shopBtn.addEventListener('click', function () { openModal('shop'); });
+    els.lotteryBtn.addEventListener('click', function () { openModal('lottery'); });
+    els.storyBtn.addEventListener('click', function () { openModal('story'); });
+    els.almanacBtn.addEventListener('click', function () { openModal('almanac'); });
     els.sceneBtn.addEventListener('click', function () { openModal('scene'); });
     els.skinBtn.addEventListener('click', function () { openModal('skin'); });
+    els.achievementBtn.addEventListener('click', function () { openModal('achievements'); });
     els.helpBtn.addEventListener('click', function () { openModal('help'); });
     els.footerHelpBtn.addEventListener('click', function () { openModal('help'); });
     els.gearShopBtn.addEventListener('click', function () { openModal('shop'); });
+    els.fishCountRange.addEventListener('input', function () {
+      const previousCount = state.fishCount;
+      setFishCount(els.fishCountRange.value);
+      if (state.fishCount === previousCount) return;
+      if (!state.minecraftSkinsUnlocked && trackFishCountEgg(previousCount, state.fishCount)) {
+        unlockMinecraftSkins();
+      }
+    });
     els.soundBtn.addEventListener('click', toggleSound);
     els.castBtn.addEventListener('click', handleCastButton);
     els.bitePrompt.addEventListener('click', function (event) {
@@ -2643,12 +3757,16 @@
   }
 
   function init() {
+    els.fishCountRange.min = String(CFG.FISH_COUNT_MIN);
+    els.fishCountRange.max = String(CFG.FISH_COUNT_MAX);
     scene = new window.LakeScene(els.lake);
+    scene.setFishCount(state.fishCount);
     scene.setGear(state.rodLvl, state.lineLvl, state.baitLvl);
     scene.setScene(state.sceneId, true);
     scene.setSkins(state.characterSkin, state.boatSkin);
     bindEvents();
     refreshUI();
+    achievementsReady = true;
     window.setTimeout(function () {
       if (isNewSave) {
         showToast('欢迎来到湖心垂钓！先点「签到」领金币，再抛第一竿吧。', 'info');
