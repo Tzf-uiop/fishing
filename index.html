@@ -8,6 +8,7 @@
   <title>湖心垂钓 · 2D 休闲钓鱼游戏</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./auth.css">
 </head>
 <body>
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -138,6 +139,12 @@
         <circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none"/>
       </g>
     </symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8.2" r="3.4"/>
+        <path d="M5.2 20c.7-3.7 3.4-5.8 6.8-5.8s6.1 2.1 6.8 5.8"/>
+      </g>
+    </symbol>
   </svg>
 
   <div class="page">
@@ -204,6 +211,10 @@
         <button class="nav-btn" id="helpBtn" type="button" title="查看玩法说明" aria-label="查看玩法说明">
           <svg class="icon"><use href="#icon-help"></use></svg>
           <span>玩法</span>
+        </button>
+        <button class="nav-btn thth-account-btn" id="btnAccount" type="button" title="登录 / 注册账号">
+          <svg class="icon"><use href="#icon-user"></use></svg>
+          <span data-thth-account-label>登录</span>
         </button>
         <button class="sound-btn" id="soundBtn" type="button" aria-label="关闭音效" title="音效">
           <svg class="icon" id="soundOnIcon"><use href="#icon-sound"></use></svg>
@@ -565,6 +576,8 @@
     <div class="noscript">这个游戏需要启用 JavaScript 才能运行，请在浏览器设置中开启后刷新页面。</div>
   </noscript>
 
+  <script>window.THTH_AUTH_CONFIG = { game: 'fishing', saveKey: 'lakeFishingSaveV1', theme: 'light' };</script>
+  <script src="./auth.js" defer></script>
   <script src="./js/data.js" defer></script>
   <script src="./js/scene.js" defer></script>
   <script src="./js/game.js" defer></script>

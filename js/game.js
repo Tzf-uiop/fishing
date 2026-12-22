@@ -1,5 +1,7 @@
-(function () {
+(async function () {
   'use strict';
+
+  if (window.THTH_AUTH_BOOT) { try { await window.THTH_AUTH_BOOT; } catch (error) {} }
 
   const D = window.FISHING_DATA;
   if (!D || !window.LakeScene) return;
@@ -462,6 +464,7 @@
     } catch (error) {
       storageAvailable = false;
     }
+    try { if (window.THTH_AUTH && window.THTH_AUTH.notifySave) window.THTH_AUTH.notifySave(); } catch (error) {}
   }
 
   /* ---------- 签到日期 ---------- */
@@ -3782,4 +3785,4 @@
   } else {
     init();
   }
-})();
+})().catch(function (error) { console.error(error); });
