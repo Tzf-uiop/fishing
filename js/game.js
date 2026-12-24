@@ -3780,6 +3780,135 @@
     }, 500);
   }
 
+
+  /* ============================================================
+     隐藏开发者命令窗口的游戏侧命令
+  ============================================================ */
+  window.THTH_DEV_GAME = {
+    ready: function(){ return !!scene; },
+    canOpen: function(){ return !!scene && mode === 'idle' && !activeModal; },
+    help: function(){
+      return [
+        ['skins', '解锁全部人物 / 小船皮肤（含隐藏、抽奖限定）'],
+        ['gear', '鱼竿、鱼线 / 鱼钩、鱼饵全部升到 10 级'],
+        ['scenes', '解锁星月秘境、星渊神域'],
+        ['story', '解锁全部剧情与限定鱼竿'],
+        ['ach', '解锁全部成就'],
+        ['coins <n>', '设置金币，例如 coins 999999'],
+        ['promo', '一键全解锁，并换上「沧溟龙女」「琉璃龙舟」与星渊神域'],
+        ['unlock <项>', '同 skins / scenes / story / all']
+      ];
+    },
+    exec: function(line, api){
+      var parts = String(line || '').trim().split(/\s+/);
+      var cmd = (parts.shift() || '').toLowerCase();
+      var arg = parts.join(' ');
+      if (cmd === 'unlock'){
+        var subParts = arg.split(/\s+/).filter(Boolean);
+        cmd = (subParts.shift() || '').toLowerCase();
+        arg = subParts.join(' ');
+      }
+      if (!scene){ api.err('游戏还没有初始化完成'); return; }
+
+      function unlockAllSkins(){
+        state.ownedCharacterSkins = CHARACTER_SKINS.map(function(skin){ return skin.id; });
+        state.ownedBoatSkins = BOAT_SKINS.map(function(skin){ return skin.id; });
+        state.hiddenSkinsUnlocked = true;
+        state.minecraftSkinsUnlocked = true;
+      }
+      function maxGear(){
+        state.rodLvl = CFG.LEVEL_COUNT;
+        state.lineLvl = CFG.LEVEL_COUNT;
+        state.baitLvl = CFG.LEVEL_COUNT;
+        state.baitCount = Math.max(999, Number(state.baitCount) || 0);
+      }
+      function unlockAllScenes(){
+        state.unlockedScenes = SCENES.map(function(item){ return item.id; });
+      }
+      function completeStory(){
+        state.storyProgress = STORY_CHAPTERS.length;
+        state.limitedRodUnlocked = true;
+      }
+      function unlockAllAchievements(){
+        var ids = ACHIEVEMENTS.map(function(item){ return item.id; });
+        state.achievementsUnlocked = ids.slice();
+        state.achievementsSeen = ids.slice();
+      }
+      function showcase(){
+        if (CHARACTER_SKIN_BY_ID.dragoness) state.characterSkin = 'dragoness';
+        if (BOAT_SKIN_BY_ID.dragonboat) state.boatSkin = 'dragonboat';
+        if (SCENE_BY_ID.abyss) state.sceneId = 'abyss';
+      }
+      function apply(){
+        scene.setFishCount(state.fishCount);
+        scene.setGear(state.rodLvl, state.lineLvl, state.baitLvl);
+        scene.setLimitedRod(state.limitedRodUnlocked === true);
+        scene.setScene(state.sceneId, true);
+        scene.setSkins(state.characterSkin, state.boatSkin);
+        saveState();
+        refreshUI();
+      }
+
+      if (cmd === 'skins' || cmd === 'skin'){
+        unlockAllSkins();
+        apply();
+        api.ok('已解锁全部人物和小船皮肤');
+        return;
+      }
+      if (cmd === 'gear'){
+        maxGear();
+        apply();
+        api.ok('鱼竿、鱼线 / 鱼钩、鱼饵已全部升到 10 级');
+        return;
+      }
+      if (cmd === 'scenes' || cmd === 'scene'){
+        unlockAllScenes();
+        apply();
+        api.ok('已解锁全部垂钓场景');
+        return;
+      }
+      if (cmd === 'story'){
+        completeStory();
+        apply();
+        api.ok('已解锁全部剧情，并获得限定鱼竿「星汐古竿」');
+        return;
+      }
+      if (cmd === 'ach' || cmd === 'achievements'){
+        unlockAllAchievements();
+        apply();
+        api.ok('已解锁全部成就');
+        return;
+      }
+      if (cmd === 'coins' || cmd === 'coin'){
+        var n = parseInt(arg, 10);
+        if (!isFinite(n) || n < 0){ api.err('用法：coins 999999'); return; }
+        state.coins = Math.min(999999999, Math.floor(n));
+        apply();
+        api.ok('金币已设为 ' + state.coins);
+        return;
+      }
+      if (cmd === 'promo' || cmd === 'all'){
+        unlockAllSkins();
+        maxGear();
+        unlockAllScenes();
+        completeStory();
+        unlockAllAchievements();
+        showcase();
+        state.coins = Math.max(Number(state.coins) || 0, 999999);
+        state.baitCount = Math.max(Number(state.baitCount) || 0, 999);
+        state.fishCount = CFG.FISH_COUNT_MAX;
+        state.caughtCounts = {};
+        SPECIES.forEach(function(item){ state.caughtCounts[item.id] = 1; });
+        state.totalCaught = SPECIES.length;
+        state.totalCasts = Math.max(Number(state.totalCasts) || 0, SPECIES.length);
+        apply();
+        api.ok('已解锁全部宣传内容，并换上「沧溟龙女」「琉璃龙舟」，场景切到星渊神域');
+        return;
+      }
+      api.err('未知命令。输入 help 查看可用命令');
+    }
+  };
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
