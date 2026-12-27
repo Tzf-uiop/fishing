@@ -2571,6 +2571,12 @@
         '<path d="M17 14l1.4 3.5 3.5 1.4-3.5 1.4L17 24l-1.4-3.7-3.5-1.4 3.5-1.4Z"/>' +
         '</g>';
     }
+    if (skin.codeEffect) {
+      extras += '<g fill="' + (skin.glow || '#39ff8c') + '" font-family="Consolas, monospace" font-size="8" opacity=".82">' +
+        '<text x="7" y="26">01</text><text x="81" y="38">10</text>' +
+        '<text x="3" y="62">1</text><text x="86" y="67">0</text>' +
+        '</g>';
+    }
     return '<svg class="skin-preview-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
       halo +
       '<ellipse cx="47" cy="92" rx="25" ry="4" fill="rgba(23,67,76,.12)"/>' +
@@ -2680,6 +2686,12 @@
           '<ellipse cx="110" cy="24" rx="5" ry="7" fill="' + C.lantern + '" stroke="' + C.lanternStroke + '" stroke-width="1.3"/>';
       }
     }
+    if (skin.codeEffect) {
+      content += '<g fill="' + (skin.glow || '#39ff8c') + '" font-family="Consolas, monospace" font-size="9" opacity=".82">' +
+        '<text x="5" y="24">01</text><text x="113" y="34">10</text>' +
+        '<text x="4" y="62">1</text><text x="114" y="64">0</text>' +
+        '</g>';
+    }
     return '<svg class="skin-preview-svg" viewBox="0 0 132 88" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
       glow +
       '<ellipse cx="66" cy="76" rx="53" ry="7" fill="rgba(23,67,76,.12)"/>' +
@@ -2709,12 +2721,20 @@
     const boatLotteryCount = BOAT_SKINS.filter(function (skin) {
       return skin.lottery === true;
     }).length;
+    const characterHackCount = CHARACTER_SKINS.filter(function (skin) {
+      return skin.rewardOnly === true && state.ownedCharacterSkins.indexOf(skin.id) !== -1;
+    }).length;
+    const boatHackCount = BOAT_SKINS.filter(function (skin) {
+      return skin.rewardOnly === true && state.ownedBoatSkins.indexOf(skin.id) !== -1;
+    }).length;
 
     function skinSection(title, hint, kind, list, selectedId) {
       const cards = list.map(function (skin) {
         const isHidden = skin.hidden === true;
         const isLottery = skin.lottery === true;
+        const isRewardOnly = skin.rewardOnly === true;
         const ownedList = kind === 'character' ? state.ownedCharacterSkins : state.ownedBoatSkins;
+        if (isRewardOnly && ownedList.indexOf(skin.id) === -1) return '';
         const hiddenUnlocked = isHidden ? secretSkinUnlocked(skin) : false;
         const owned = isHidden ? hiddenUnlocked : ownedList.indexOf(skin.id) !== -1;
         const locked = (isHidden && !hiddenUnlocked) || (isLottery && !owned);
@@ -2737,9 +2757,11 @@
         const displayDesc = locked && isHidden
           ? esc(skin.hint || '触发对应彩蛋后解锁。')
           : (locked && isLottery ? '抽奖限定高级皮肤，需要在「幸运抽奖」中抽中。' : esc(skin.desc));
-        const badge = isHidden
-          ? '<span class="skin-hidden-badge">' + (skin.secret === 'minecraft' ? '方块' : '隐藏') + '</span>'
-          : (isLottery ? '<span class="skin-lottery-badge">抽奖限定</span>' : '');
+        const badge = isRewardOnly
+          ? '<span class="skin-hack-badge">入侵</span>'
+          : (isHidden
+            ? '<span class="skin-hidden-badge">' + (skin.secret === 'minecraft' ? '方块' : '隐藏') + '</span>'
+            : (isLottery ? '<span class="skin-lottery-badge">抽奖限定</span>' : ''));
         return '<article class="skin-card' + (selected ? ' is-selected' : '') + (locked ? ' is-locked' : '') +
           (isHidden ? ' is-hidden' : '') + (isLottery ? ' is-lottery' : '') + (buying ? ' is-unowned' : '') + '" data-skin-key="' + kind + '-' + skin.id + '" tabindex="-1">' +
           '<div class="skin-thumb' + (locked ? ' is-locked' : '') + '">' + preview + '</div>' +
@@ -2759,8 +2781,8 @@
     els.skinBody.innerHTML =
       '<div class="shop-purse"><span>我的金币</span><strong><svg class="icon" aria-hidden="true"><use href="#icon-coin"></use></svg>' + U.formatCoins(state.coins) + '</strong></div>' +
       '<p class="skin-intro">皮肤只改变外观，不影响钓鱼属性。初始皮肤免费拥有；其余普通皮肤用金币购买一次即可永久拥有，之后可以随时免费切换。隐藏皮肤需要先触发对应的彩蛋，抽奖限定皮肤则需要在「幸运抽奖」中抽中。</p>' +
-      skinSection('人物皮肤', '5 套常驻 + ' + characterHiddenCount + ' 套隐藏 + ' + characterLotteryCount + ' 套抽奖限定', 'character', CHARACTER_SKINS, state.characterSkin) +
-      skinSection('小船皮肤', '5 套常驻 + ' + boatHiddenCount + ' 套隐藏 + ' + boatLotteryCount + ' 套抽奖限定', 'boat', BOAT_SKINS, state.boatSkin) +
+      skinSection('人物皮肤', '5 套常驻 + ' + characterHiddenCount + ' 套隐藏 + ' + characterLotteryCount + ' 套抽奖限定' + (characterHackCount ? ' + ' + characterHackCount + ' 套入侵限定' : ''), 'character', CHARACTER_SKINS, state.characterSkin) +
+      skinSection('小船皮肤', '5 套常驻 + ' + boatHiddenCount + ' 套隐藏 + ' + boatLotteryCount + ' 套抽奖限定' + (boatHackCount ? ' + ' + boatHackCount + ' 套入侵限定' : ''), 'boat', BOAT_SKINS, state.boatSkin) +
       '<p class="shop-note">普通皮肤购买一次后永久拥有；隐藏皮肤分成两组，每组由人物与小船各一套组成，触发对应彩蛋后会同时解锁并自动换上；同时装备「史蒂夫」和「橡木船」时，湖面鱼竿会变成《我的世界》鱼竿。抽奖限定皮肤不能直接用金币购买。</p>';
     if (skinCard) skinCard.scrollTop = savedScroll;
 
@@ -2781,6 +2803,10 @@
     if (!skin) return;
     if (skin.hidden && !secretSkinUnlocked(skin)) return;
     const ownedList = kind === 'character' ? state.ownedCharacterSkins : state.ownedBoatSkins;
+    if (skin.rewardOnly && ownedList.indexOf(skin.id) === -1) {
+      showToast('这套是介绍页入侵限定皮肤。', 'info');
+      return;
+    }
     if (skin.lottery && ownedList.indexOf(skin.id) === -1) {
       showToast('「' + skin.name + '」是抽奖限定皮肤，需要先在「幸运抽奖」中抽中。', 'info');
       return;
@@ -3268,7 +3294,9 @@
       caughtAt: Date.now()
     };
     state.warehouse.unshift(item);
+    const oldHackCaught = state.totalCaught;
     state.totalCaught += 1;
+    reportHackFish(oldHackCaught, state.totalCaught);
     if (!state.caughtCounts) state.caughtCounts = {};
     state.caughtCounts[species.id] = (state.caughtCounts[species.id] || 0) + 1;
     if (!state.biggest || item.weight > state.biggest.weight) {
@@ -3768,8 +3796,10 @@
     scene.setScene(state.sceneId, true);
     scene.setSkins(state.characterSkin, state.boatSkin);
     bindEvents();
+    syncHackFish();
     refreshUI();
     achievementsReady = true;
+    if (applyHaichaoReward()) isNewSave = false;
     window.setTimeout(function () {
       if (isNewSave) {
         showToast('欢迎来到湖心垂钓！先点「签到」领金币，再抛第一竿吧。', 'info');
@@ -3908,6 +3938,67 @@
       api.err('未知命令。输入 help 查看可用命令');
     }
   };
+
+  /* ============================================================
+     隐藏页面接管 → 游戏内奖励
+  ============================================================ */
+  function applyHaichaoReward() {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get('haichao') !== 'HX-261227') return false;
+      var claimKey = 'thtide.haichao.reward.v2';
+      var claimed = false;
+      try { claimed = window.localStorage.getItem(claimKey) === '1'; } catch (error) {}
+      try {
+        params.delete('haichao');
+        var qs = params.toString();
+        window.history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+      } catch (error) {}
+      if (claimed) return false;
+      if (!Array.isArray(state.ownedCharacterSkins)) state.ownedCharacterSkins = ['straw'];
+      if (!Array.isArray(state.ownedBoatSkins)) state.ownedBoatSkins = ['wood'];
+      if (CHARACTER_SKIN_BY_ID.hacker) {
+        if (state.ownedCharacterSkins.indexOf('hacker') === -1) state.ownedCharacterSkins.push('hacker');
+        state.characterSkin = 'hacker';
+      }
+      if (BOAT_SKIN_BY_ID.hackerboat) {
+        if (state.ownedBoatSkins.indexOf('hackerboat') === -1) state.ownedBoatSkins.push('hackerboat');
+        state.boatSkin = 'hackerboat';
+      }
+      state.coins = Math.max(Number(state.coins) || 0, 8888);
+      saveState();
+      try { window.localStorage.setItem(claimKey, '1'); } catch (error) {}
+      if (scene) scene.setSkins(state.characterSkin, state.boatSkin);
+      refreshUI();
+      showToast('骇潮礼包已到账：骇客渔夫 / 骇客终端 + 8888 金币', 'reward');
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function reportHackFish(oldTotal, newTotal) {
+    try {
+      if (window.THTH_HACK_BRIDGE && window.THTH_HACK_BRIDGE.writeFishCaught) {
+        window.THTH_HACK_BRIDGE.writeFishCaught(newTotal);
+      }
+    } catch (error) {}
+    const oldBlocks = Math.floor(oldTotal / 25);
+    const newBlocks = Math.floor(newTotal / 25);
+    const parts = [];
+    if (newBlocks > oldBlocks) parts.push('破译点 +' + ((newBlocks - oldBlocks) * 2));
+    if (oldTotal < 25 && newTotal >= 25) parts.push('鱼汛样本 F1');
+    if (oldTotal < 50 && newTotal >= 50) parts.push('湖心密钥 F2');
+    if (parts.length) window.setTimeout(function () { showToast('骇潮协议：' + parts.join(' · '), 'reward'); }, 420);
+  }
+
+  function syncHackFish() {
+    try {
+      if (window.THTH_HACK_BRIDGE && window.THTH_HACK_BRIDGE.writeFishCaught) {
+        window.THTH_HACK_BRIDGE.writeFishCaught(Math.max(0, Number(state.totalCaught) || 0));
+      }
+    } catch (error) {}
+  }
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

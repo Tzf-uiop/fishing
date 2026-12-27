@@ -800,6 +800,24 @@
         crown: '#ffd88a', crownStroke: '#9b5f1c', gem: '#ffb24a', scale: '#df5a4b',
         ribbon: '#8f1723', outline: 'rgba(70, 16, 26, 0.28)'
       }
+    },
+    {
+      id: 'hacker',
+      name: '骇客',
+      desc: '介绍页入侵限定：黑色连帽衫、荧光终端带和一圈代码雨。',
+      hidden: false,
+      rewardOnly: true,
+      price: 0,
+      style: 'hood',
+      glow: '#39ff8c',
+      codeEffect: true,
+      colors: {
+        skin: '#efd7c3', skinShade: '#d3b7a3', hair: '#17211d',
+        shirt: '#0a1712', vest: '#123a2a', sleeve: '#0a1712', pants: '#08110e', shoes: '#050c09',
+        belt: '#1e4c3c', buckle: '#39ff8c', scarf: '#39ff8c',
+        hat: '#0b1914', hatStroke: '#2f6c52', hatBand: '#39ff8c',
+        outline: 'rgba(5, 22, 15, 0.35)'
+      }
     }
   ];
 
@@ -932,6 +950,23 @@
         plank: 'rgba(120, 190, 255, 0.18)', lantern: '#c8fbff', lanternStroke: 'rgba(140, 225, 255, 0.85)',
         bucket: '#356f92', bucketStroke: 'rgba(20, 60, 90, 0.6)', accent: '#ffe28a', detail: '#d9fbff',
         scale: '#6ce4ff', gem: '#ffd36e', sail: '#cdefff'
+      }
+    },
+    {
+      id: 'hackerboat',
+      name: '骇客终端',
+      desc: '介绍页入侵限定：深绿终端艇身、荧光边框和小天线，船边会落下代码雨。',
+      hidden: false,
+      rewardOnly: true,
+      price: 0,
+      style: 'steam',
+      glow: '#39ff8c',
+      codeEffect: true,
+      colors: {
+        hullTop: '#1c4233', hullMid: '#0c241b', hullBottom: '#05110c',
+        hullStroke: '#030b08', rim: '#39ff8c', rimStroke: 'rgba(57, 255, 140, 0.72)',
+        plank: 'rgba(57, 255, 140, 0.12)', lantern: '#baffd5', lanternStroke: 'rgba(57, 255, 140, 0.78)',
+        bucket: '#2f6b54', bucketStroke: 'rgba(15, 60, 42, 0.7)', accent: '#39ff8c', detail: '#d4ffe6'
       }
     }
   ];

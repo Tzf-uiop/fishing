@@ -1471,6 +1471,9 @@
       ctx.fill();
 
       ctx.translate(bx, by);
+      if (skin.codeEffect) {
+        this.drawCodeRain(ctx, 6 * s, -10 * s, s, skin.glow || C.accent);
+      }
       if (skin.glow) {
         ctx.shadowColor = skin.glow;
         ctx.shadowBlur = 14 * s;
@@ -1977,6 +1980,25 @@
       ctx.restore();
     }
 
+    drawCodeRain(ctx, cx, cy, s, color) {
+      const glyphs = ['0', '1', '{', '}', '01', '10'];
+      ctx.save();
+      ctx.font = Math.max(7, 9 * s) + 'px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8 * s;
+      for (let i = 0; i < 6; i += 1) {
+        const x = cx + (i - 2.5) * 12 * s;
+        const phase = (this.clock * (0.22 + i * 0.03) + i * 0.19) % 1;
+        const y = cy - 34 * s + phase * 68 * s;
+        ctx.globalAlpha = 0.14 + 0.55 * (1 - phase);
+        ctx.fillStyle = color;
+        ctx.fillText(glyphs[i % glyphs.length], x, y);
+      }
+      ctx.restore();
+    }
+
     drawCharacterPixelBase(ctx, L) {
       const s = L.s;
       const cell = 2.8 * s;
@@ -1995,6 +2017,9 @@
         ctx.beginPath();
         ctx.arc(L.charX, L.deckY - 57 * s, 58 * s, 0, TAU);
         ctx.fill();
+      }
+      if (character.codeEffect) {
+        this.drawCodeRain(ctx, L.charX, L.deckY - 28 * s, s, character.glow || '#39ff8c');
       }
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(sprite.body, 0, 0, sprite.width, sprite.height, originX, originY, sprite.width * cell, sprite.height * cell);
